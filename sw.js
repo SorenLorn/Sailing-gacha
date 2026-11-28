@@ -1,5 +1,5 @@
-const CACHE_NAME = 'prism-shell-v2';
-const RUNTIME_CACHE = 'prism-runtime-v2';
+const CACHE_NAME = 'prism-shell-v3';
+const RUNTIME_CACHE = 'prism-runtime-v3';
 const SHELL = [
   './',
   './index.html',
@@ -24,19 +24,16 @@ async function trimCache(cacheName, maxEntries) {
   await Promise.all(keys.slice(0, keys.length - maxEntries).map((key) => cache.delete(key)));
 }
 
-async function staleWhileRevalidate(request, cacheName = CACHE_NAME, maxEntries = 0) {
+async function cacheFirst(request, cacheName, maxEntries = 0) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
-  const network = fetch(request)
-    .then(async (response) => {
-      if (response.ok) {
-        await cache.put(request, response.clone());
-        if (maxEntries > 0) await trimCache(cacheName, maxEntries);
-      }
-      return response;
-    })
-    .catch(() => null);
-  return cached || (await network) || fetch(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok && response.status === 200) {
+    await cache.put(request, response.clone());
+    if (maxEntries > 0) await trimCache(cacheName, maxEntries);
+  }
+  return response;
 }
 
 self.addEventListener('install', (event) => {
@@ -83,11 +80,11 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.includes('/assets/')) {
     if (/\.(mp3|wav|ogg)$/i.test(url.pathname)) return;
-    event.respondWith(staleWhileRevalidate(request, RUNTIME_CACHE, 80));
+    event.respondWith(cacheFirst(request, RUNTIME_CACHE, 80));
     return;
   }
 
   if (url.pathname.includes('/src/')) {
-    event.respondWith(staleWhileRevalidate(request));
+    event.respondWith(cacheFirst(request, CACHE_NAME));
   }
 });
