@@ -67,6 +67,8 @@ export const PACK_THEMES = [
     packCode: UNIVERSAL_PACK_RULES.packCode,
     label: '乔巴通用包',
     packaging: 'assets/packaging/ALL-01.png',
+    packagingDesktop: 'assets/packaging/ALL-01-desktop.jpg',
+    packagingMobile: 'assets/packaging/ALL-01-mobile.jpg',
     packagingFit: UNIVERSAL_PACK_RULES.packagingFit,
     packRatio: UNIVERSAL_PACK_RULES.packRatio,
     isUniversal: true,

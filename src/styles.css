@@ -4086,12 +4086,39 @@ html[data-studio-light="day"] .pity-meter.pity-ready .console-val {
   }
 }
 
+@media (max-width: 720px), (pointer: coarse) {
+  :root {
+    --card-back-image: url('../assets/card-back/compass-mobile.png');
+  }
+}
+
 @media (pointer: coarse) {
   .card-edge:nth-child(-n + 2) {
     display: none;
   }
   .mascot-slot .char-body {
     filter: none;
+  }
+  .bgm-player,
+  .util-btn,
+  .console-dock,
+  .pack-select-menu,
+  .site-disclaimer,
+  .binder-sheet {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .stage-bg-blur {
+    filter: blur(16px) brightness(0.44) saturate(0.85);
+  }
+  .stage-grain {
+    display: none;
+  }
+  .pack-aura {
+    filter: blur(12px);
+  }
+  .ground-shadow {
+    filter: blur(4px);
   }
 }
 

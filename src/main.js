@@ -58,6 +58,12 @@ function watchMediaQuery(query, handler) {
   }
 }
 
+const mobileAssetQuery = window.matchMedia('(max-width: 720px), (pointer: coarse)');
+let useMobileAssets = mobileAssetQuery.matches;
+watchMediaQuery(mobileAssetQuery, (e) => {
+  useMobileAssets = e.matches;
+});
+
 const stageEl = $('#stage');
 const scene = $('#scene');
 const pack = $('#pack');
@@ -210,11 +216,16 @@ function loadBackgroundImage(src) {
   return backgroundImageCache.get(src);
 }
 
+function backgroundSrcFor(item) {
+  if (!item?.src) return '';
+  return useMobileAssets ? item.src.replace(/\.jpg$/i, '-mobile.jpg') : item.src;
+}
+
 function fitBackgroundLayer(layer) {
   if (!layer?.main?.naturalWidth) return;
   const viewportRatio = window.innerWidth / Math.max(1, window.innerHeight);
   const imageRatio = layer.main.naturalWidth / layer.main.naturalHeight;
-  const useContain = viewportRatio < imageRatio * 0.92;
+  const useContain = !useMobileAssets && viewportRatio < imageRatio * 0.92;
   layer.main.style.objectFit = useContain ? 'contain' : 'cover';
   layer.blur.hidden = !useContain;
 }
@@ -270,13 +281,14 @@ async function runBackgroundTransition(index, durationScale = 1) {
 
   backgroundTransitioning = true;
   const token = ++backgroundTransitionToken;
+  const src = backgroundSrcFor(item);
 
-  await loadBackgroundImage(item.src);
+  await loadBackgroundImage(src);
   if (token !== backgroundTransitionToken) return;
 
   incoming.el.style.opacity = '0';
-  incoming.main.src = item.src;
-  incoming.blur.src = item.src;
+  incoming.main.src = src;
+  incoming.blur.src = src;
 
   try {
     await incoming.main.decode?.();
@@ -417,10 +429,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearAutoBackgroundTimer();
   else scheduleAutoBackground();
 });
-
-for (const item of STAGE_BACKGROUNDS) {
-  loadBackgroundImage(item.src);
-}
 
 try {
   const savedAuto = localStorage.getItem(BACKGROUND_AUTO_STORAGE_KEY);
@@ -1097,17 +1105,6 @@ function triggerBlink(eyeElements, count = 1) {
 const packEyes = [];
 const packPupils = [];
 
-const preloadedImages = [
-  'assets/brand/onepiece-logo-red.png',
-  ...PACK_THEMES.map((theme) => theme.packaging).filter(Boolean),
-].map((src) => {
-  const img = new Image();
-  img.src = src;
-  img.decode?.().catch(() => {});
-  return img;
-});
-void preloadedImages;
-
 class SpringValue {
   constructor(initial = 0, response = 0.5, bounce = 0) {
     this.x = initial;
@@ -1344,7 +1341,7 @@ function syncDisclaimerOffset() {
 function measureStage() {
   packWidth = pack.offsetWidth || 280;
   packHeight = pack.offsetHeight || 406;
-  const dpr = Math.min(isCoarsePointer ? 1.5 : 2, window.devicePixelRatio || 1);
+  const dpr = Math.min(isCoarsePointer ? 1.25 : 2, window.devicePixelRatio || 1);
   confettiCanvas.width = Math.floor(window.innerWidth * dpr);
   confettiCanvas.height = Math.floor(window.innerHeight * dpr);
 }
@@ -1633,7 +1630,7 @@ function stageToScreen(x, y, z = 0) {
 
 function preloadConfettiPool(isGodPack = false) {
   confettiBits = [];
-  const count = isCoarsePointer ? 120 : isGodPack ? 260 : 210;
+  const count = isCoarsePointer ? 80 : isGodPack ? 260 : 210;
   const colors = isGodPack
     ? ['#ffd454', '#fff4b8', '#ff66dc', '#5ce6ff', '#a288ff', '#ffffff']
     : [...RAINBOW_PALETTE, '#ffffff'];
@@ -1834,9 +1831,12 @@ const smoothStep = (a, b, x) => {
 };
 
 function buildCardBackMarkup() {
+  const cardBack = useMobileAssets
+    ? 'assets/card-back/compass-mobile.png'
+    : 'assets/card-back/compass-hd.png';
   return (
     `<div class="card-back" aria-hidden="true">` +
-    `<img class="card-back-art" src="assets/card-back/compass-hd.png" alt="" decoding="async">` +
+    `<img class="card-back-art" src="${cardBack}" alt="" decoding="async">` +
     `<i class="card-back-compass"></i>` +
     `<i class="card-back-needle"></i>` +
     `<i class="card-back-shine"></i>` +
@@ -3051,7 +3051,10 @@ function applyPackTheme(theme) {
   pack.style.setProperty('--pack-highlight', theme.highlight);
   pack.style.setProperty('--pack-shadow', theme.shadow);
 
-  const artUrl = theme.packaging ? safeAssetUrl(theme.packaging) : '';
+  const packagingSrc = useMobileAssets && theme.packagingMobile
+    ? theme.packagingMobile
+    : theme.packagingDesktop || theme.packaging;
+  const artUrl = packagingSrc ? safeAssetUrl(packagingSrc) : '';
   if (artUrl) {
     pack.style.setProperty('--pack-art', `url("${escapeHtml(artUrl)}")`);
     pack.style.setProperty(
@@ -3713,7 +3716,8 @@ function tick(nowMs) {
     ...cards.flatMap((c) => [...Object.values(c.pose), c.flip]),
     ...(showcaseCard ? Object.values(showcaseCard.pose) : []),
   ];
-  const substeps = Math.max(1, Math.ceil(dt * 240));
+  const substepRate = isCoarsePointer ? 120 : 240;
+  const substeps = Math.max(1, Math.ceil(dt * substepRate));
   const subDt = dt / substeps;
   for (let s = 0; s < substeps; s++) {
     for (const sp of allSprings) sp.step(subDt);

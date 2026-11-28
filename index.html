@@ -6,8 +6,10 @@
   <meta name="description" content="Zero-dependency native Web tactile booster-pack tearing, procedural 3D SDF character cards, holographic shaders, and real-time Web Audio SFX.">
   <meta property="og:title" content="OnePiece · 航海拆包互动台">
   <meta property="og:description" content="纯原生网页全息拆包交互实验：镀铝封口物理撕裂、实时合成声效、3D 卡牌渲染与 567 张 One Piece 典藏图鉴。">
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/brand/onepiece-favicon.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="assets/brand/onepiece-favicon-128.png">
   <title>OnePiece · 航海拆包互动台</title>
+  <link rel="preload" as="image" href="assets/packaging/ALL-01-mobile.jpg" media="(max-width: 720px), (pointer: coarse)">
+  <link rel="preload" as="image" href="assets/packaging/ALL-01-desktop.jpg" media="(min-width: 721px) and (pointer: fine)">
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
@@ -53,9 +55,12 @@
       <img
         class="brand-wordmark"
         src="assets/brand/onepiece-logo-red.png"
+        srcset="assets/brand/onepiece-logo-mobile.png 480w, assets/brand/onepiece-logo-red.png 1338w"
+        sizes="(max-width: 720px) 100px, 140px"
         width="1338"
         height="424"
         alt="ONE PIECE"
+        fetchpriority="high"
         decoding="async"
       >
     </div>

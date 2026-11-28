@@ -18,6 +18,7 @@ const CONFIG = {
 };
 
 const random = (min, max) => min + Math.random() * (max - min);
+const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
 
 export function createPixelSnow(canvas) {
   if (!canvas) return { setEnabled() {}, destroy() {} };
@@ -36,7 +37,9 @@ export function createPixelSnow(canvas) {
 
   function targetCount() {
     const area = Math.max(1, width * height);
-    return Math.max(48, Math.min(260, Math.round((CONFIG.count * area) / (1440 * 900))));
+    const maxCount = coarsePointer ? 120 : 260;
+    const minCount = coarsePointer ? 32 : 48;
+    return Math.max(minCount, Math.min(maxCount, Math.round((CONFIG.count * area) / (1440 * 900))));
   }
 
   function createFlake(initial = true) {
@@ -58,7 +61,7 @@ export function createPixelSnow(canvas) {
     width = Math.max(1, rect.width || window.innerWidth);
     height = Math.max(1, rect.height || window.innerHeight);
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.25 : 2);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
