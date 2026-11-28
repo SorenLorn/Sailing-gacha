@@ -1,10 +1,62 @@
-import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL } from './cards-config.js';
+import {
+  PACK_BRAND,
+  PACK_THEMES,
+  RARITY_META,
+  CARD_POOL,
+  RARITY_DRAW_RATES,
+  RARITY_DRAW_ALIASES,
+  RARITY_ORDER,
+  TOTAL_CARD_COUNT,
+  DRAW_RULES,
+} from './cards-config.js';
 import { createSoundController } from './sound.js';
+import {
+  BACKGROUND_AUTO_INTERVAL,
+  BACKGROUND_AUTO_STORAGE_KEY,
+  BACKGROUND_STORAGE_KEY,
+  BACKGROUND_TRANSITION_PRESETS,
+  STAGE_BACKGROUNDS,
+} from './backgrounds-config.js';
+import { createPixelSnow } from './pixel-snow.js';
 
 const $ = (sel) => document.querySelector(sel);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const rand = (min, max) => min + Math.random() * (max - min);
 const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const escapeHtml = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[ch]);
+
+function safeAssetUrl(value, fallback = '') {
+  try {
+    const url = new URL(value, document.baseURI);
+    if (url.origin !== window.location.origin) return fallback;
+    return url.href;
+  } catch {
+    return fallback;
+  }
+}
+
+function shuffleInPlace(arr) {
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function watchMediaQuery(query, handler) {
+  if (typeof query.addEventListener === 'function') {
+    query.addEventListener('change', handler);
+  } else if (typeof query.addListener === 'function') {
+    query.addListener(handler);
+  }
+}
 
 const stageEl = $('#stage');
 const scene = $('#scene');
@@ -17,9 +69,25 @@ const shakeBtn = $('#shakeBtn');
 const flipAllBtn = $('#flipAllBtn');
 const againBtn = $('#againBtn');
 const muteBtn = $('#muteBtn');
-const themeModeBtn = $('#themeModeBtn');
-const themeModeLabel = $('#themeModeLabel');
+const bgModeBtn = $('#bgModeBtn');
+const bgModeLabel = $('#bgModeLabel');
+const bgAutoBtn = $('#bgAutoBtn');
+const bgAutoLabel = $('#bgAutoLabel');
+const snowModeBtn = $('#snowModeBtn');
+const snowModeLabel = $('#snowModeLabel');
+const bgmToggle = $('#bgmToggle');
+const bgmProgress = $('#bgmProgress');
+const bgmVolume = $('#bgmVolume');
+const bgmVolumeBtn = $('#bgmVolumeBtn');
+const bgmVolumeWrap = $('#bgmVolumeWrap');
+const bgmVolumePopover = $('#bgmVolumePopover');
+const bgmTooltip = $('#bgmTooltip');
+const pixelSnowCanvas = $('#pixelSnowCanvas');
+const stageBackdropEl = $('#stageBackdrop');
+const stageVignetteEl = stageBackdropEl?.querySelector('.stage-vignette');
+const stageBgLayerEls = [$('#stageBgLayerA'), $('#stageBgLayerB')];
 const gestureHint = $('#gestureHint');
+const siteDisclaimer = document.querySelector('#siteDisclaimer');
 const liveStatus = $('#liveStatus');
 const lightJet = $('#lightJet');
 const jetAnchor = $('#jetAnchor');
@@ -29,8 +97,13 @@ const ctx2d = confettiCanvas.getContext('2d');
 const binderBtn = $('#binderBtn');
 const binderCountEl = $('#binderCount');
 const pityBadge = $('#pityBadge');
+const pityKicker = $('#pityKicker');
 const pityTextEl = $('#pityText');
 const pityPips = [...pityBadge.querySelectorAll('.pity-pip')];
+const packSelectBtn = $('#packSelectBtn');
+const packSelectMenu = $('#packSelectMenu');
+const packSelectLabel = $('#packSelectLabel');
+const packSwatch = $('#packSwatch');
 const luckBtn = $('#luckBtn');
 const luckLabel = $('#luckLabel');
 const pullBanner = $('#pullBanner');
@@ -43,21 +116,55 @@ const binderGrid = $('#binderGrid');
 const binderStatsText = $('#binderStatsText');
 const closeBinderBtn = $('#closeBinderBtn');
 const resetBinderBtn = $('#resetBinderBtn');
+const packFilterChips = $('#packFilterChips');
+const packFilterScrollbar = $('#packFilterScrollbar');
+const packFilterThumb = $('#packFilterThumb');
+const rarityFilterChips = $('#rarityFilterChips');
+const binderCardFloat = $('#binderCardFloat');
+const binderCardFloatStage = $('#binderCardFloatStage');
+const liquidGlassEls = [...document.querySelectorAll('.liquid-glass')];
+let liquidGlassPointer = null;
+let liquidGlassRaf = 0;
+
+function syncLiquidGlassHighlight() {
+  liquidGlassRaf = 0;
+  if (!liquidGlassPointer) return;
+
+  for (const el of liquidGlassEls) {
+    if (el.hidden) continue;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) continue;
+
+    const { x, y } = liquidGlassPointer;
+    if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
+
+    el.style.setProperty('--glass-x', `${(((x - rect.left) / rect.width) * 100).toFixed(1)}%`);
+    el.style.setProperty('--glass-y', `${(((y - rect.top) / rect.height) * 100).toFixed(1)}%`);
+  }
+}
+
+window.addEventListener(
+  'pointermove',
+  (event) => {
+    liquidGlassPointer = { x: event.clientX, y: event.clientY };
+    if (!liquidGlassRaf) liquidGlassRaf = requestAnimationFrame(syncLiquidGlassHighlight);
+  },
+  { passive: true },
+);
 
 const pouchFaces = [...pack.querySelectorAll(':scope > .pouch-face')];
 const bodyLip = $('#bodyLip');
 const editionTag = $('#editionTag');
-const mascotSlot = $('#mascotSlot');
 
-// 初始化品牌文案
 $('#brandLogo').textContent = PACK_BRAND.logo;
 $('#backLogo').textContent = PACK_BRAND.logo;
 $('#tearLabel').textContent = PACK_BRAND.tearHint;
 $('#footLeft').textContent = PACK_BRAND.footerLeft;
 $('#footRight').textContent = PACK_BRAND.footerRight;
 $('#microSpec').textContent = PACK_BRAND.microSpec;
-$('#backBlurb').innerHTML = PACK_BRAND.backHeadline.replace(/\n/g, '<br>');
+$('#backBlurb').innerHTML = escapeHtml(PACK_BRAND.backHeadline).replace(/\n/g, '<br>');
 $('#backSpec').textContent = PACK_BRAND.backSpec;
+$('#binderTitle').textContent = `ONE PIECE · 全系列典藏卡册（${TOTAL_CARD_COUNT} 张）`;
 
 const sound = createSoundController();
 muteBtn.setAttribute('aria-pressed', String(sound.isMuted));
@@ -66,34 +173,551 @@ muteBtn.addEventListener('click', () => {
   muteBtn.setAttribute('aria-pressed', String(nowMuted));
 });
 
-/* ---------- 舞台灯光主题切换（默认暗房聚光 / 可切换白昼展台） ---------- */
-const LIGHT_STORAGE_KEY = 'smkt-pack-lighting';
-function applyStudioLight(mode) {
-  const next = mode === 'day' ? 'day' : 'dark';
-  document.documentElement.dataset.studioLight = next;
-  themeModeLabel.textContent = next === 'dark' ? '暗房聚光' : '白昼展台';
-  try {
-    localStorage.setItem(LIGHT_STORAGE_KEY, next);
-  } catch {}
-}
-try {
-  const savedLight = localStorage.getItem(LIGHT_STORAGE_KEY);
-  applyStudioLight(savedLight === 'day' ? 'day' : 'dark');
-} catch {
-  applyStudioLight('dark');
-}
-themeModeBtn.addEventListener('click', () => {
-  sound.call('click');
-  const current = document.documentElement.dataset.studioLight;
-  applyStudioLight(current === 'dark' ? 'day' : 'dark');
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+let prefersReducedMotion = reducedMotionQuery.matches;
+watchMediaQuery(reducedMotionQuery, (e) => {
+  prefersReducedMotion = e.matches;
 });
 
-const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+const bgLayers = stageBgLayerEls.filter(Boolean).map((el) => ({
+  el,
+  main: el.querySelector('.stage-bg-main'),
+  blur: el.querySelector('.stage-bg-blur'),
+}));
 
-/* ---------- 图鉴存档与保底状态（localStorage 持久化） ---------- */
+const backgroundImageCache = new Map();
+let currentBackgroundIndex = 0;
+let pendingBackgroundIndex = null;
+let backgroundTransitioning = false;
+let backgroundTransitionToken = 0;
+let activeBackgroundLayer = null;
+let backgroundAutoEnabled = false;
+let backgroundAutoTimer = null;
+
+function loadBackgroundImage(src) {
+  if (!backgroundImageCache.has(src)) {
+    backgroundImageCache.set(
+      src,
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      }),
+    );
+  }
+  return backgroundImageCache.get(src);
+}
+
+function fitBackgroundLayer(layer) {
+  if (!layer?.main?.naturalWidth) return;
+  const viewportRatio = window.innerWidth / Math.max(1, window.innerHeight);
+  const imageRatio = layer.main.naturalWidth / layer.main.naturalHeight;
+  const useContain = viewportRatio < imageRatio * 0.92;
+  layer.main.style.objectFit = useContain ? 'contain' : 'cover';
+  layer.blur.hidden = !useContain;
+}
+
+function fitAllBackgroundLayers() {
+  for (const layer of bgLayers) fitBackgroundLayer(layer);
+}
+
+function syncBackgroundUi(index) {
+  const total = STAGE_BACKGROUNDS.length;
+  const item = STAGE_BACKGROUNDS[index];
+  bgModeLabel.textContent = `背景 ${index + 1} / ${total}`;
+  bgModeBtn.setAttribute('aria-label', `切换背景图，当前第 ${index + 1} 张，共 ${total} 张`);
+  bgModeBtn.title = `${item.label} · 点击切换`;
+}
+
+function persistBackground(index) {
+  try {
+    localStorage.setItem(BACKGROUND_STORAGE_KEY, STAGE_BACKGROUNDS[index].id);
+  } catch {}
+}
+
+function getTransitionConfig(item, durationScale) {
+  const config = item.transition || {
+    type: 'fade',
+    duration: 900,
+    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  };
+  const preset = BACKGROUND_TRANSITION_PRESETS[config.type] || BACKGROUND_TRANSITION_PRESETS.fade;
+  const duration = prefersReducedMotion
+    ? 120
+    : Math.max(180, Math.round(config.duration * durationScale));
+
+  return {
+    preset,
+    duration,
+    easing: config.easing || 'cubic-bezier(0.22, 1, 0.36, 1)',
+  };
+}
+
+async function runBackgroundTransition(index, durationScale = 1) {
+  const item = STAGE_BACKGROUNDS[index];
+  if (!item) return;
+
+  const incoming =
+    bgLayers.find((layer) => layer !== activeBackgroundLayer) || bgLayers[0];
+  const outgoing = activeBackgroundLayer;
+
+  if (!incoming || !incoming.main || !incoming.blur) {
+    backgroundTransitioning = false;
+    return;
+  }
+
+  backgroundTransitioning = true;
+  const token = ++backgroundTransitionToken;
+
+  await loadBackgroundImage(item.src);
+  if (token !== backgroundTransitionToken) return;
+
+  incoming.el.style.opacity = '0';
+  incoming.main.src = item.src;
+  incoming.blur.src = item.src;
+
+  try {
+    await incoming.main.decode?.();
+  } catch {}
+
+  if (token !== backgroundTransitionToken) return;
+
+  fitBackgroundLayer(incoming);
+
+  // 让新层位于旧层之上、暗角和雪花之下
+  if (stageBackdropEl && stageVignetteEl) {
+    stageBackdropEl.insertBefore(incoming.el, stageVignetteEl);
+  }
+
+  const { preset, duration, easing } = getTransitionConfig(item, durationScale);
+
+  incoming.el.style.transform = preset.enterFrom;
+  void incoming.el.offsetWidth;
+
+  const enterAnimation = incoming.el.animate(
+    [
+      { opacity: 0, transform: preset.enterFrom },
+      { opacity: 1, transform: preset.enterTo },
+    ],
+    { duration, easing, fill: 'both' },
+  );
+
+  let leaveAnimation = null;
+  if (outgoing && outgoing !== incoming) {
+    outgoing.el.style.opacity = '1';
+    leaveAnimation = outgoing.el.animate(
+      [
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+        { opacity: 0, transform: preset.leaveTo },
+      ],
+      { duration, easing, fill: 'both' },
+    );
+  }
+
+  try {
+    await Promise.all(
+      [enterAnimation.finished, leaveAnimation?.finished].filter(Boolean),
+    );
+  } catch {}
+
+  if (token !== backgroundTransitionToken) return;
+
+  incoming.el.style.opacity = '1';
+  incoming.el.style.transform = 'none';
+  incoming.el.classList.add('is-visible');
+  enterAnimation.cancel();
+
+  if (outgoing) {
+    outgoing.el.style.opacity = '0';
+    outgoing.el.style.transform = 'none';
+    outgoing.el.classList.remove('is-visible');
+    leaveAnimation?.cancel();
+  }
+
+  activeBackgroundLayer = incoming;
+  backgroundTransitioning = false;
+
+  if (pendingBackgroundIndex !== null) {
+    const next = pendingBackgroundIndex;
+    pendingBackgroundIndex = null;
+    runBackgroundTransition(next, 0.55);
+  }
+}
+
+function clearAutoBackgroundTimer() {
+  if (backgroundAutoTimer !== null) {
+    clearTimeout(backgroundAutoTimer);
+    backgroundAutoTimer = null;
+  }
+}
+
+function scheduleAutoBackground() {
+  clearAutoBackgroundTimer();
+  if (!backgroundAutoEnabled) return;
+
+  backgroundAutoTimer = setTimeout(() => {
+    requestBackground(currentBackgroundIndex + 1);
+  }, BACKGROUND_AUTO_INTERVAL);
+}
+
+function setAutoBackground(enabled, { persist = true } = {}) {
+  backgroundAutoEnabled = Boolean(enabled);
+  bgAutoBtn.setAttribute('aria-pressed', String(backgroundAutoEnabled));
+  bgAutoBtn.setAttribute(
+    'aria-label',
+    backgroundAutoEnabled ? '停止背景自动轮播' : '开启背景自动轮播',
+  );
+  bgAutoBtn.title = backgroundAutoEnabled
+    ? `自动轮播中 · 每 ${Math.round(BACKGROUND_AUTO_INTERVAL / 1000)} 秒切换`
+    : '自动轮播关闭';
+  bgAutoLabel.textContent = backgroundAutoEnabled ? '轮播中' : '自动轮播';
+
+  if (persist) {
+    try {
+      localStorage.setItem(BACKGROUND_AUTO_STORAGE_KEY, backgroundAutoEnabled ? '1' : '0');
+    } catch {}
+  }
+
+  if (backgroundAutoEnabled) scheduleAutoBackground();
+  else clearAutoBackgroundTimer();
+}
+
+function requestBackground(index, { persist = true, durationScale = 1 } = {}) {
+  const total = STAGE_BACKGROUNDS.length;
+  const normalized = ((index % total) + total) % total;
+
+  currentBackgroundIndex = normalized;
+  syncBackgroundUi(normalized);
+  if (persist) persistBackground(normalized);
+  scheduleAutoBackground();
+
+  if (backgroundTransitioning) {
+    pendingBackgroundIndex = normalized;
+    return;
+  }
+
+  runBackgroundTransition(normalized, durationScale);
+}
+
+bgModeBtn.addEventListener('click', () => {
+  sound.call('click');
+  requestBackground(currentBackgroundIndex + 1);
+});
+
+bgAutoBtn.addEventListener('click', () => {
+  sound.call('click');
+  setAutoBackground(!backgroundAutoEnabled);
+});
+
+window.addEventListener('resize', fitAllBackgroundLayers);
+document.addEventListener('visibilitychange', () => {
+  if (!backgroundAutoEnabled) return;
+  if (document.hidden) clearAutoBackgroundTimer();
+  else scheduleAutoBackground();
+});
+
+for (const item of STAGE_BACKGROUNDS) {
+  loadBackgroundImage(item.src);
+}
+
+try {
+  const savedAuto = localStorage.getItem(BACKGROUND_AUTO_STORAGE_KEY);
+  setAutoBackground(savedAuto === '1', { persist: false });
+} catch {
+  setAutoBackground(false, { persist: false });
+}
+
+try {
+  const savedId = localStorage.getItem(BACKGROUND_STORAGE_KEY);
+  const savedIndex = STAGE_BACKGROUNDS.findIndex((item) => item.id === savedId);
+  requestBackground(savedIndex >= 0 ? savedIndex : 0, { persist: false });
+} catch {
+  requestBackground(0, { persist: false });
+}
+
+const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
+let isCoarsePointer = coarsePointerQuery.matches;
+watchMediaQuery(coarsePointerQuery, (e) => {
+  isCoarsePointer = e.matches;
+});
+
+const PIXEL_SNOW_STORAGE_KEY = 'smkt-pack-pixel-snow';
+const pixelSnow = createPixelSnow(pixelSnowCanvas);
+let pixelSnowEnabled = true;
+
+function applyPixelSnowState(enabled, { persist = true } = {}) {
+  pixelSnowEnabled = Boolean(enabled);
+  pixelSnow.setEnabled(pixelSnowEnabled);
+
+  snowModeBtn.setAttribute('aria-pressed', String(pixelSnowEnabled));
+  snowModeBtn.setAttribute(
+    'aria-label',
+    pixelSnowEnabled ? '停止像素雪花背景' : '恢复像素雪花背景',
+  );
+  snowModeBtn.title = pixelSnowEnabled ? '下雪中 · 点击停止' : '已停雪 · 点击恢复';
+  snowModeLabel.textContent = pixelSnowEnabled ? '下雪中' : '已停雪';
+
+  if (persist) {
+    try {
+      localStorage.setItem(PIXEL_SNOW_STORAGE_KEY, pixelSnowEnabled ? '1' : '0');
+    } catch {}
+  }
+}
+
+try {
+  const savedSnow = localStorage.getItem(PIXEL_SNOW_STORAGE_KEY);
+  applyPixelSnowState(savedSnow === null ? !prefersReducedMotion : savedSnow === '1', {
+    persist: false,
+  });
+} catch {
+  applyPixelSnowState(!prefersReducedMotion);
+}
+
+snowModeBtn.addEventListener('click', () => {
+  sound.call('click');
+  applyPixelSnowState(!pixelSnowEnabled);
+});
+
+const BGM_CONFIG = {
+  src: 'assets/audio/chopper-dr-tony-tony.mp3',
+  defaultVolume: 0.45,
+  restorePlayback: true,
+};
+const BGM_PLAYING_STORAGE_KEY = 'smkt-pack-bgm-playing';
+const BGM_VOLUME_STORAGE_KEY = 'smkt-pack-bgm-volume';
+
+const bgmAudio = new Audio(BGM_CONFIG.src);
+bgmAudio.loop = true;
+bgmAudio.preload = 'metadata';
+
+let bgmPlaying = false;
+let bgmRestorePending = false;
+let bgmProgressRaf = null;
+let bgmSeeking = false;
+
+function readStoredBgmVolume() {
+  try {
+    const saved = Number(localStorage.getItem(BGM_VOLUME_STORAGE_KEY));
+    return Number.isFinite(saved) ? clamp(saved, 0, 1) : BGM_CONFIG.defaultVolume;
+  } catch {
+    return BGM_CONFIG.defaultVolume;
+  }
+}
+
+function updateBgmUi() {
+  const label = bgmPlaying
+    ? '暂停抽卡背景音乐'
+    : bgmRestorePending
+      ? '继续播放抽卡背景音乐'
+      : '播放抽卡背景音乐';
+  const tip = bgmPlaying ? '点击暂停' : bgmRestorePending ? '点击继续播放' : '点击播放';
+
+  bgmToggle.setAttribute('aria-pressed', String(bgmPlaying));
+  bgmToggle.setAttribute('aria-label', label);
+  bgmToggle.title = `乔巴抽卡小曲 · ${tip}`;
+  bgmTooltip.textContent = '乔巴抽卡小曲';
+}
+
+function syncBgmProgress() {
+  const duration = Number.isFinite(bgmAudio.duration) && bgmAudio.duration > 0
+    ? bgmAudio.duration
+    : 0;
+  const ratio = duration ? clamp(bgmAudio.currentTime / duration, 0, 1) : 0;
+  const percent = `${(ratio * 100).toFixed(2)}%`;
+
+  bgmProgress.style.setProperty('--bgm-progress', percent);
+  if (!bgmSeeking) bgmProgress.value = String(Math.round(ratio * 1000));
+}
+
+function startBgmProgressLoop() {
+  if (bgmProgressRaf !== null) return;
+
+  const tick = () => {
+    if (!bgmPlaying) {
+      bgmProgressRaf = null;
+      syncBgmProgress();
+      return;
+    }
+    syncBgmProgress();
+    bgmProgressRaf = requestAnimationFrame(tick);
+  };
+
+  bgmProgressRaf = requestAnimationFrame(tick);
+}
+
+function stopBgmProgressLoop() {
+  if (bgmProgressRaf !== null) {
+    cancelAnimationFrame(bgmProgressRaf);
+    bgmProgressRaf = null;
+  }
+  syncBgmProgress();
+}
+
+function updateBgmVolumeUi() {
+  const muted = bgmAudio.volume <= 0.001;
+  bgmVolumeBtn.dataset.muted = String(muted);
+  bgmVolumeBtn.setAttribute(
+    'aria-label',
+    muted ? '背景音乐已静音，调节音量' : '调节背景音乐音量',
+  );
+}
+
+function setBgmVolumePanelOpen(open) {
+  const nextOpen = Boolean(open);
+  bgmVolumePopover.hidden = !nextOpen;
+  bgmVolumeBtn.setAttribute('aria-expanded', String(nextOpen));
+  if (nextOpen) {
+    requestAnimationFrame(() => bgmVolume.focus({ preventScroll: true }));
+  }
+}
+
+function saveBgmPlaying() {
+  try {
+    localStorage.setItem(BGM_PLAYING_STORAGE_KEY, bgmPlaying ? '1' : '0');
+  } catch {}
+}
+
+async function attemptBgmPlay({ restore = false } = {}) {
+  try {
+    await bgmAudio.play();
+    bgmPlaying = true;
+    bgmRestorePending = false;
+    updateBgmUi();
+    saveBgmPlaying();
+    startBgmProgressLoop();
+  } catch {
+    bgmPlaying = false;
+    bgmRestorePending = restore;
+    updateBgmUi();
+    if (!restore) saveBgmPlaying();
+  }
+}
+
+function pauseBgm() {
+  bgmAudio.pause();
+  bgmPlaying = false;
+  bgmRestorePending = false;
+  stopBgmProgressLoop();
+  updateBgmUi();
+  saveBgmPlaying();
+}
+
+function resumeBgmOnGesture(event) {
+  if (!bgmRestorePending) return;
+  if (event.target instanceof Element && event.target.closest('.bgm-player')) return;
+  attemptBgmPlay({ restore: true });
+}
+
+bgmAudio.volume = readStoredBgmVolume();
+bgmVolume.value = String(bgmAudio.volume);
+updateBgmVolumeUi();
+updateBgmUi();
+syncBgmProgress();
+
+bgmToggle.addEventListener('click', () => {
+  sound.call('click');
+  if (bgmRestorePending) {
+    attemptBgmPlay({ restore: true });
+    return;
+  }
+  if (bgmPlaying) pauseBgm();
+  else attemptBgmPlay();
+});
+
+bgmVolume.addEventListener('input', () => {
+  bgmAudio.volume = clamp(Number(bgmVolume.value), 0, 1);
+  updateBgmVolumeUi();
+  try {
+    localStorage.setItem(BGM_VOLUME_STORAGE_KEY, String(bgmAudio.volume));
+  } catch {}
+});
+
+bgmVolumeBtn.addEventListener('click', (event) => {
+  event.stopPropagation();
+  sound.call('click');
+  setBgmVolumePanelOpen(bgmVolumePopover.hidden);
+});
+
+document.addEventListener('click', (event) => {
+  if (bgmVolumePopover.hidden) return;
+  if (bgmVolumeWrap.contains(event.target)) return;
+  setBgmVolumePanelOpen(false);
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || bgmVolumePopover.hidden) return;
+  setBgmVolumePanelOpen(false);
+  bgmVolumeBtn.focus();
+});
+
+bgmProgress.addEventListener('pointerdown', () => {
+  bgmSeeking = true;
+});
+
+window.addEventListener('pointerup', () => {
+  if (!bgmSeeking) return;
+  bgmSeeking = false;
+  syncBgmProgress();
+});
+
+bgmProgress.addEventListener('input', () => {
+  const ratio = clamp(Number(bgmProgress.value) / 1000, 0, 1);
+  bgmProgress.style.setProperty('--bgm-progress', `${(ratio * 100).toFixed(2)}%`);
+  if (Number.isFinite(bgmAudio.duration) && bgmAudio.duration > 0) {
+    bgmAudio.currentTime = ratio * bgmAudio.duration;
+  }
+});
+
+bgmAudio.addEventListener('play', startBgmProgressLoop);
+bgmAudio.addEventListener('pause', stopBgmProgressLoop);
+bgmAudio.addEventListener('timeupdate', syncBgmProgress);
+bgmAudio.addEventListener('loadedmetadata', syncBgmProgress);
+bgmAudio.addEventListener('durationchange', syncBgmProgress);
+bgmAudio.addEventListener('seeked', syncBgmProgress);
+
+bgmAudio.addEventListener('error', () => {
+  bgmPlaying = false;
+  bgmRestorePending = false;
+  stopBgmProgressLoop();
+  updateBgmUi();
+});
+
+window.addEventListener('pointerdown', resumeBgmOnGesture, { capture: true, passive: true });
+window.addEventListener('keydown', resumeBgmOnGesture, { capture: true });
+
+try {
+  const shouldRestore =
+    BGM_CONFIG.restorePlayback && localStorage.getItem(BGM_PLAYING_STORAGE_KEY) === '1';
+  if (shouldRestore) {
+    bgmRestorePending = true;
+    updateBgmUi();
+    attemptBgmPlay({ restore: true });
+  }
+} catch {}
+
+window.addEventListener('pagehide', () => {
+  if (bgmPlaying) saveBgmPlaying();
+  bgmAudio.pause();
+  bgmAudio.removeAttribute('src');
+  bgmAudio.load();
+  sound.dispose();
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  bgmAudio.src = BGM_CONFIG.src;
+  bgmAudio.load();
+  try {
+    if (localStorage.getItem(BGM_PLAYING_STORAGE_KEY) === '1') {
+      attemptBgmPlay({ restore: true });
+    }
+  } catch {}
+});
+
 const STORAGE_KEY = 'smkt-pack-binder-v2';
-const PITY_THRESHOLD = 3; // 每 3 包必出 Ultra / Secret
+const PITY_THRESHOLD = 3; // 保底阈值；默认由 DRAW_RULES.enablePity 关闭
 
 const FOIL_VARIANTS = [
   { key: 'reverse', label: '逆闪异画' },
@@ -101,20 +725,69 @@ const FOIL_VARIANTS = [
 ];
 
 function loadBinderState() {
+  const empty = {
+    packsOpened: 0,
+    pitySinceUltra: 0,
+    owned: {},
+    universalUnlocked: true,
+    acquisitionCounter: 0,
+  };
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (raw && typeof raw === 'object' && raw.owned) {
-      return {
-        packsOpened: Number(raw.packsOpened) || 0,
-        pitySinceUltra: Number(raw.pitySinceUltra) || 0,
-        owned: raw.owned,
-      };
+    if (!raw || typeof raw !== 'object' || !raw.owned || typeof raw.owned !== 'object') return empty;
+
+    const validIds = new Set(CARD_POOL.map((card) => card.id));
+    const validFoils = new Set(FOIL_VARIANTS.map((variant) => variant.label));
+    const rawEntries = Object.entries(raw.owned);
+
+    let maxAcquiredOrder = 0;
+    for (const [id, record] of rawEntries) {
+      if (!validIds.has(id) || !record || typeof record !== 'object') continue;
+      const acquiredOrder = Number(record.acquiredOrder);
+      if (Number.isInteger(acquiredOrder) && acquiredOrder > 0) {
+        maxAcquiredOrder = Math.max(maxAcquiredOrder, acquiredOrder);
+      }
     }
-  } catch {}
-  return { packsOpened: 0, pitySinceUltra: 0, owned: {} };
+
+    let legacyOrder = maxAcquiredOrder;
+    const owned = {};
+    for (const [id, record] of rawEntries) {
+      if (!validIds.has(id) || !record || typeof record !== 'object') continue;
+      const count = Number(record.count);
+      if (!Number.isInteger(count) || count < 1 || count > 9999) continue;
+      const foils = Array.isArray(record.foils)
+        ? record.foils.filter((foil) => validFoils.has(foil)).slice(0, FOIL_VARIANTS.length)
+        : [];
+      const savedOrder = Number(record.acquiredOrder);
+      const acquiredOrder = Number.isInteger(savedOrder) && savedOrder > 0
+        ? savedOrder
+        : ++legacyOrder;
+      owned[id] = { count, foils, acquiredOrder };
+    }
+
+    const packsOpened = Number(raw.packsOpened);
+    const pitySinceUltra = Number(raw.pitySinceUltra);
+    const savedCounter = Number(raw.acquisitionCounter);
+    return {
+      packsOpened: Number.isInteger(packsOpened) && packsOpened >= 0 && packsOpened <= 100000 ? packsOpened : 0,
+      pitySinceUltra: Number.isInteger(pitySinceUltra) && pitySinceUltra >= 0 && pitySinceUltra <= 100000 ? pitySinceUltra : 0,
+      owned,
+      universalUnlocked: true,
+      acquisitionCounter: Math.max(
+        maxAcquiredOrder,
+        legacyOrder,
+        Number.isInteger(savedCounter) && savedCounter >= 0 ? savedCounter : 0,
+      ),
+    };
+  } catch {
+    return empty;
+  }
 }
 
 let binderState = loadBinderState();
+let binderPackFilter = 'all';
+let binderRarityFilter = 'all';
+let currentTheme = null;
 let luckArmed = false;
 let currentPackRoll = null; // { entries: [{ def, foilVariant }], isGodPack, maxRank, topRarity }
 let bannerHideTimer = null;
@@ -131,6 +804,13 @@ function recordCardUnlock(def, foilVariant) {
   const isNew = !prev;
   const entry = prev || { count: 0, foils: [] };
   entry.count += 1;
+  if (isNew || !Number.isInteger(entry.acquiredOrder) || entry.acquiredOrder < 1) {
+    binderState.acquisitionCounter = Math.max(
+      0,
+      Number(binderState.acquisitionCounter) || 0,
+    ) + 1;
+    entry.acquiredOrder = binderState.acquisitionCounter;
+  }
   if (foilVariant && !entry.foils.includes(foilVariant.label)) {
     entry.foils.push(foilVariant.label);
   }
@@ -147,20 +827,38 @@ function updateHud() {
 
   const remaining = Math.max(1, PITY_THRESHOLD - binderState.pitySinceUltra);
   const isGodReady = luckArmed || Boolean(currentPackRoll?.isGodPack);
+  const activeTheme = currentTheme || PACK_THEMES[0];
+  const rateSummary = formatPackRateSummary(activeTheme.packCode);
 
-  if (isGodReady) {
-    pityTextEl.textContent = '欧皇全闪包';
-    pityBadge.classList.add('pity-ready');
-    pityPips.forEach((pip) => pip.classList.add('active'));
-  } else if (remaining === 1) {
-    pityTextEl.textContent = '本包必出金';
-    pityBadge.classList.add('pity-ready');
-    pityPips.forEach((pip) => pip.classList.add('active'));
-  } else {
-    const litCount = clamp(PITY_THRESHOLD - remaining + 1, 1, PITY_THRESHOLD);
-    pityTextEl.textContent = `${remaining} 包内必金`;
+  pityKicker.textContent = `${activeTheme.code} 概率`;
+  pityBadge.title = `${activeTheme.label || activeTheme.name}：${formatPackRateTitle(activeTheme.packCode)}`;
+
+  if (!DRAW_RULES.enablePity && !isGodReady) {
+    pityTextEl.textContent = rateSummary || '万代概率';
     pityBadge.classList.remove('pity-ready');
-    pityPips.forEach((pip, i) => pip.classList.toggle('active', i < litCount));
+    pityPips.forEach((pip) => {
+      pip.hidden = true;
+      pip.classList.remove('active');
+    });
+  } else {
+    pityPips.forEach((pip) => {
+      pip.hidden = false;
+    });
+
+    if (isGodReady) {
+      pityTextEl.textContent = '欧皇全闪包';
+      pityBadge.classList.add('pity-ready');
+      pityPips.forEach((pip) => pip.classList.add('active'));
+    } else if (remaining === 1) {
+      pityTextEl.textContent = '本包必出金';
+      pityBadge.classList.add('pity-ready');
+      pityPips.forEach((pip) => pip.classList.add('active'));
+    } else {
+      const litCount = clamp(PITY_THRESHOLD - remaining + 1, 1, PITY_THRESHOLD);
+      pityTextEl.textContent = `${remaining} 包内必金`;
+      pityBadge.classList.remove('pity-ready');
+      pityPips.forEach((pip, i) => pip.classList.toggle('active', i < litCount));
+    }
   }
 
   luckBtn.setAttribute('aria-pressed', String(luckArmed));
@@ -177,14 +875,68 @@ function showPullBanner(kicker, title, durationMs = 2900) {
   }, durationMs);
 }
 
-/* ---------- 抽卡权重与欧皇包生成器 ---------- */
-const POOL_BY_RARITY = {
-  common: CARD_POOL.filter((c) => c.rarity === 'common'),
-  rare: CARD_POOL.filter((c) => c.rarity === 'rare'),
-  holo: CARD_POOL.filter((c) => c.rarity === 'holo'),
-  ultra: CARD_POOL.filter((c) => c.rarity === 'ultra'),
-  secret: CARD_POOL.filter((c) => c.rarity === 'secret'),
+const PACK_POOLS = PACK_THEMES.reduce((acc, theme) => {
+  acc[theme.packCode] = theme.isUniversal
+    ? CARD_POOL
+    : CARD_POOL.filter((card) => card.packCode === theme.packCode);
+  return acc;
+}, {});
+
+const RARITY_FALLBACKS = {
+  TR: ['SP', 'SEC', 'SR', 'R', 'L', 'C'],
+  SP: ['SEC', 'SR', 'R', 'L', 'C'],
+  P: ['SP', 'SEC', 'SR', 'R', 'L', 'C'],
+  SEC: ['SR', 'R', 'L', 'C'],
+  SR: ['R', 'L', 'C'],
+  L: ['R', 'C'],
+  R: ['C'],
+  UC: ['C'],
+  C: [],
 };
+
+function getPackPool(packCode) {
+  return packCode && PACK_POOLS[packCode]?.length ? PACK_POOLS[packCode] : CARD_POOL;
+}
+
+function resolveRarityCode(code, availableCodes) {
+  if (availableCodes.has(code)) return code;
+  const aliased = RARITY_DRAW_ALIASES[code] || code;
+  if (availableCodes.has(aliased)) return aliased;
+  for (const fallback of RARITY_FALLBACKS[aliased] || []) {
+    if (availableCodes.has(fallback)) return fallback;
+  }
+  return availableCodes.values().next().value;
+}
+
+function buildDrawWeights(packPool) {
+  const availableCodes = new Set(packPool.map((card) => card.drawCode || card.rarityCode));
+  const weights = new Map();
+
+  for (const [code, rate] of RARITY_DRAW_RATES) {
+    const resolved = resolveRarityCode(code, availableCodes);
+    weights.set(resolved, (weights.get(resolved) || 0) + rate);
+  }
+
+  return [...weights.entries()];
+}
+
+function formatRateValue(value) {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+}
+
+function formatPackRateTitle(packCode) {
+  return buildDrawWeights(getPackPool(packCode))
+    .map(([code, rate]) => `${code} ${formatRateValue(rate)}%`)
+    .join(' / ');
+}
+
+function formatPackRateSummary(packCode) {
+  const rates = new Map(buildDrawWeights(getPackPool(packCode)));
+  return ['SR', 'SEC', 'SP']
+    .filter((code) => rates.has(code))
+    .map((code) => `${code}${formatRateValue(rates.get(code))}`)
+    .join(' · ');
+}
 
 function rollRarityByWeights(weights) {
   const total = weights.reduce((acc, [, w]) => acc + w, 0);
@@ -196,47 +948,57 @@ function rollRarityByWeights(weights) {
   return weights[weights.length - 1][0];
 }
 
-function generatePackRoll({ forceGod = false } = {}) {
-  const isGodPack = forceGod || Math.random() < 0.08;
-  const hitPity = binderState.pitySinceUltra >= PITY_THRESHOLD - 1;
+function generatePackRoll({ forceGod = false, packCode = null } = {}) {
+  const packPool = getPackPool(packCode);
+  const poolByCode = new Map();
+  for (const card of packPool) {
+    const drawCode = card.drawCode || card.rarityCode;
+    if (!poolByCode.has(drawCode)) poolByCode.set(drawCode, []);
+    poolByCode.get(drawCode).push(card);
+  }
+
+  const availableCodes = new Set(poolByCode.keys());
+  const drawWeights = buildDrawWeights(packPool);
+  const isGodPack = forceGod || Math.random() < DRAW_RULES.randomGodPackChance;
+  const hitPity = DRAW_RULES.enablePity && binderState.pitySinceUltra >= PITY_THRESHOLD - 1;
   const usedIds = new Set();
 
-  const pickFromRarity = (rarity) => {
-    const pool = POOL_BY_RARITY[rarity] || CARD_POOL;
-    const fresh = pool.filter((c) => !usedIds.has(c.id));
-    const chosen = pickOne(fresh.length ? fresh : pool);
+  const pickByCode = (code) => {
+    const rarityPool = poolByCode.get(code)?.length ? poolByCode.get(code) : packPool;
+    const fresh = rarityPool.filter((card) => !usedIds.has(card.id));
+    const chosen = pickOne(fresh.length ? fresh : rarityPool);
     usedIds.add(chosen.id);
     return chosen;
   };
 
   let defs = [];
   if (isGodPack) {
-    // 欧皇全闪包：5 张全为 Holo / Ultra / Secret，且至少含 1 张 Secret 或双 Ultra
-    const rarities = [
-      'holo',
-      'holo',
-      Math.random() < 0.65 ? 'ultra' : 'holo',
-      'ultra',
-      Math.random() < 0.72 ? 'secret' : 'ultra',
-    ];
-    defs = rarities.map(pickFromRarity);
+    // 欧皇全闪包：全为 SR / SP / SEC；没有 SP 的卡包用双 SEC 补足
+    const hasSP = availableCodes.has('SP');
+    const hasSEC = availableCodes.has('SEC');
+    const topHigh = hasSP ? 'SP' : hasSEC ? 'SEC' : 'SR';
+    const rarities = hasSP
+      ? ['SR', 'SR', Math.random() < 0.65 ? 'SP' : 'SR', 'SP', Math.random() < 0.72 ? 'SEC' : 'SP']
+      : ['SR', 'SR', hasSEC ? 'SEC' : 'SR', 'SR', hasSEC ? 'SEC' : topHigh];
+    defs = rarities.map(pickByCode);
   } else {
-    // 常规 5 卡包：前 3 槽常规/偶发升阶 + 第 4 槽保底 Rare+ + 第 5 槽命中位（Holo / Ultra / Secret）
-    const slot1 = pickFromRarity(rollRarityByWeights([['common', 78], ['rare', 22]]));
-    const slot2 = pickFromRarity(rollRarityByWeights([['common', 74], ['rare', 22], ['holo', 4]]));
-    const slot3 = pickFromRarity(rollRarityByWeights([['common', 68], ['rare', 25], ['holo', 7]]));
-    const slot4 = pickFromRarity(rollRarityByWeights([['rare', 72], ['holo', 22], ['ultra', 6]]));
-    const hitRarity = hitPity
-      ? rollRarityByWeights([['ultra', 72], ['secret', 28]])
-      : rollRarityByWeights([['holo', 54], ['ultra', 34], ['secret', 12]]);
-    const slot5 = pickFromRarity(hitRarity);
-    defs = [slot1, slot2, slot3, slot4, slot5];
+    // 普通 5 卡包：每张卡独立按万代概率表决定稀有度
+    for (let i = 0; i < 4; i += 1) {
+      defs.push(pickByCode(rollRarityByWeights(drawWeights)));
+    }
+
+    if (hitPity) {
+      const pityWeights = [['SEC', 80], ['SP', 20]].filter(([code]) => availableCodes.has(code));
+      defs.push(pickByCode(rollRarityByWeights(pityWeights.length ? pityWeights : drawWeights)));
+    } else {
+      defs.push(pickByCode(rollRarityByWeights(drawWeights)));
+    }
   }
 
   // 打乱槽位但让最高罕偏向中间位置（第 2~4 槽）更有戏剧感
   const sorted = [...defs].sort((a, b) => RARITY_META[a.rarity].rank - RARITY_META[b.rarity].rank);
   const topCard = sorted.pop();
-  const rest = sorted.sort(() => Math.random() - 0.5);
+  const rest = shuffleInPlace(sorted);
   const centerIdx = Math.floor(rand(1, 4));
   rest.splice(centerIdx, 0, topCard);
 
@@ -259,7 +1021,6 @@ function generatePackRoll({ forceGod = false } = {}) {
   return { entries, isGodPack, maxRank, topRarity };
 }
 
-/* ---------- 角色表情矢量生成 ---------- */
 function eyeSvg() {
   return `<svg class="rig-pupil" viewBox="0 0 24 28" aria-hidden="true">
     <ellipse cx="12" cy="14" rx="9.5" ry="11.5" fill="#1b1417"/>
@@ -311,8 +1072,9 @@ function ouchOverlaySvg(rig) {
 }
 
 function buildRigMarkup(rig, { withShadow = false, withOuch = false, withJoy = false } = {}) {
-  const shadow = withShadow ? `<img class="char-drop-shadow" src="${rig.image}" alt="">` : '';
-  const body = `<img class="char-body" src="${rig.image}" alt="">`;
+  const rigImage = escapeHtml(safeAssetUrl(rig.image, rig.image));
+  const shadow = withShadow ? `<img class="char-drop-shadow" src="${rigImage}" alt="">` : '';
+  const body = `<img class="char-body" src="${rigImage}" alt="">`;
   if (rig.rigged === false) return shadow + body;
 
   const eyeL = `<i class="rig-eye" style="left:${rig.eyeLeft.x}%;top:${rig.eyeLeft.y}%;width:${rig.eyeLeft.size}%">${eyeSvg()}</i>`;
@@ -332,18 +1094,12 @@ function triggerBlink(eyeElements, count = 1) {
   }
 }
 
-// 装配封面吉祥物并预解码全部贴图
-mascotSlot.innerHTML = buildRigMarkup(MASCOT_CONFIG, { withShadow: true, withOuch: true });
-const packEyes = [...mascotSlot.querySelectorAll('.rig-eye')];
-const packPupils = [...mascotSlot.querySelectorAll('.rig-pupil')];
+const packEyes = [];
+const packPupils = [];
 
 const preloadedImages = [
-  'assets/brand/simplemkt-wordmark-reverse.png',
-  'assets/brand/simplemkt-wordmark.png',
-  'assets/brand/stage-optical-dark.webp',
-  'assets/brand/stage-optical-light.webp',
-  MASCOT_CONFIG.image,
-  ...CARD_POOL.flatMap((c) => [c.fullArtImage, c.character?.image].filter(Boolean)),
+  'assets/brand/onepiece-logo-red.png',
+  ...PACK_THEMES.map((theme) => theme.packaging).filter(Boolean),
 ].map((src) => {
   const img = new Image();
   img.src = src;
@@ -352,7 +1108,6 @@ const preloadedImages = [
 });
 void preloadedImages;
 
-/* ---------- 阻尼弹簧求解器 ---------- */
 class SpringValue {
   constructor(initial = 0, response = 0.5, bounce = 0) {
     this.x = initial;
@@ -380,7 +1135,6 @@ function createSpringGroup(initObj, response, bounce) {
   return out;
 }
 
-/* ---------- 袋身圆润侧边切片 ---------- */
 const polyFromPoints = (pts) => `polygon(${pts.map(([x, y]) => `${(+x).toFixed(2)}% ${(+y).toFixed(2)}%`).join(',')})`;
 const mirrorPointsX = (pts) => pts.map(([x, y]) => [100 - x, y]);
 
@@ -414,7 +1168,6 @@ for (const sideSign of [-1, 1]) {
   }
 }
 
-/* ---------- 封口随机反光折痕与底部褶皱阴影 ---------- */
 const inlineSvgUrl = (inner) =>
   `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'>${inner}</svg>")`;
 
@@ -447,7 +1200,6 @@ function randomizeFoilShading(styleTarget) {
   );
 }
 
-/* ---------- 96 段可偏折锯齿撕裂几何 + 12 段卷曲封条 ---------- */
 const TEAR_BASE_Y = 10.6;
 const TEAR_SEGMENTS = 96;
 const STRIP_SLICES = isCoarsePointer ? 8 : 12;
@@ -525,7 +1277,6 @@ const buildLipBand = (pts, dirSign) => [
   ...pts.slice().reverse().map((q) => [q[0], q[1] + dirSign * q[4]]),
 ];
 
-/* ---------- 舞台状态变量 ---------- */
 const packPose = createSpringGroup({ x: 0, y: 0, rx: 0, ry: 0, rz: 0 }, 0.7, 0.28);
 const pupilOffset = createSpringGroup({ x: 0, y: 0 }, 0.18, 0.3);
 const tearState = {
@@ -547,9 +1298,11 @@ const pointer = {
   isTouch: false,
   tapped: false,
 };
+const activePointers = new Set();
+let activePointerId = null;
 
 let stageState = 'enter';
-let currentTheme = null;
+let packDrawLocked = false;
 let enterTimer = null;
 let dragSession = null;
 let didDragMove = false;
@@ -560,6 +1313,11 @@ let jetAnchorFrozen = { y: 0, rx: 0, ry: 0, rz: 0, sq: 0 };
 let cards = [];
 let zoomedCard = null;
 let showcaseCard = null;
+let showcaseReturnToken = 0;
+let showcaseReturningEl = null;
+let showcaseSettleTimer = null;
+let binderFloat = null;
+let binderFloatPointerFrame = 0;
 let confettiBits = [];
 let sparkParticles = [];
 let shockRings = [];
@@ -575,6 +1333,13 @@ let pointerShakeEnergy = 0;
 let sparkCarry = 0;
 let packWidth = 280;
 let packHeight = 406;
+const CARD_WIDTH_RATIO = 0.9; // 卡宽约为包装宽度的 90%，保持卡牌与卡包的协调比例
+
+function syncDisclaimerOffset() {
+  if (!siteDisclaimer) return;
+  const height = Math.ceil(siteDisclaimer.getBoundingClientRect().height);
+  document.documentElement.style.setProperty('--disclaimer-h', `${height}px`);
+}
 
 function measureStage() {
   packWidth = pack.offsetWidth || 280;
@@ -655,7 +1420,6 @@ function updateTearClips(p) {
   }
 }
 
-/* ---------- 袋口 32 道矢量彩虹流光 ---------- */
 const RAINBOW_PALETTE = ['#ff3d6e', '#ff8a3d', '#ffd34d', '#4fd9a0', '#4fb2ff', '#8b6cff', '#ff5cc8'];
 const RIBBON_COUNT = 32;
 const JET_ORIGIN_Y = 107.5;
@@ -852,7 +1616,6 @@ function stepLightJet(dt) {
   }
 }
 
-/* ---------- Canvas 2D 纸屑、撕口火花与翻牌冲击波 ---------- */
 const CONFETTI_SHAPES = [new Path2D(), new Path2D(), new Path2D('M0-6 1.3-1.3 6 0 1.3 1.3 0 6-1.3 1.3-6 0-1.3-1.3Z')];
 CONFETTI_SHAPES[0].arc(0, 0, 4.4, 0, Math.PI * 2);
 CONFETTI_SHAPES[1].roundRect(-3.4, -6, 6.8, 12, 2);
@@ -1007,7 +1770,6 @@ function triggerStageImpact(rarity) {
   stageEl.classList.add(cls);
 }
 
-/* ---------- 摇一摇验包（拆封前透视最高稀有度气息） ---------- */
 const PEEK_RARITY_NAMES = {
   common: '常规卡包',
   rare: '稀有微光',
@@ -1065,7 +1827,6 @@ function shakePackPeek() {
   gestureHint.classList.remove('hidden');
 }
 
-/* ---------- 双面卡牌构建、螺旋出包与悬念翻牌 ---------- */
 const ORBIT_DURATION = 1.22;
 const smoothStep = (a, b, x) => {
   const k = clamp((x - a) / (b - a), 0, 1);
@@ -1075,40 +1836,35 @@ const smoothStep = (a, b, x) => {
 function buildCardBackMarkup() {
   return (
     `<div class="card-back" aria-hidden="true">` +
-    `<svg class="card-back-guilloche" viewBox="0 0 200 280" aria-hidden="true">` +
-    `<rect x="14" y="14" width="172" height="252" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.26" stroke-width="0.9"/>` +
-    `<rect x="20" y="20" width="160" height="240" rx="7" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="0.65" stroke-dasharray="2.5 3"/>` +
-    `<path d="M14 34 L34 14 M166 14 L186 34 M14 246 L34 266 M166 266 L186 246" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="0.85"/>` +
-    `<circle cx="100" cy="132" r="64" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="0.7"/>` +
-    `<circle cx="100" cy="132" r="53" fill="none" stroke="currentColor" stroke-opacity="0.26" stroke-width="0.8" stroke-dasharray="2 3.5"/>` +
-    `<ellipse cx="100" cy="132" rx="62" ry="25" transform="rotate(-32 100 132)" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="0.75"/>` +
-    `<ellipse cx="100" cy="132" rx="62" ry="25" transform="rotate(32 100 132)" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="0.75"/>` +
-    `<path d="M100 62 L110 122 L170 132 L110 142 L100 202 L90 142 L30 132 L90 122 Z" fill="currentColor" fill-opacity="0.07" stroke="currentColor" stroke-opacity="0.36" stroke-width="0.85"/>` +
-    `<path d="M100 84 L106 126 L148 132 L106 138 L100 180 L94 138 L52 132 L94 126 Z" fill="none" stroke="currentColor" stroke-opacity="0.28" stroke-width="0.7"/>` +
-    `</svg>` +
-    `<div class="card-back-crest"><span class="card-back-gem">◆</span></div>` +
-    `<span class="card-back-top">ARCHIVE · S01</span>` +
-    `<span class="card-back-sub">PRISM COLLECTIBLE</span>` +
+    `<img class="card-back-art" src="assets/card-back/compass-hd.png" alt="" decoding="async">` +
+    `<i class="card-back-compass"></i>` +
+    `<i class="card-back-needle"></i>` +
+    `<i class="card-back-shine"></i>` +
     `</div>`
   );
 }
 
 function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) {
   const edges = '<i class="card-edge"></i><i class="card-edge"></i><i class="card-edge"></i>';
+  const aura = '<i class="card-aura" aria-hidden="true"></i>';
   const back = buildCardBackMarkup();
-  const stampHtml = foilVariant ? `<span class="foil-stamp">${foilVariant.label}</span>` : '';
+  const name = escapeHtml(cardDef.name);
+  const stampHtml = foilVariant ? `<span class="foil-stamp">${escapeHtml(foilVariant.label)}</span>` : '';
   const newHtml = showNew ? `<span class="new-badge">NEW</span>` : `<span class="new-badge" hidden>NEW</span>`;
 
   if (cardDef.fullArtImage) {
+    const fullArt = escapeHtml(safeAssetUrl(cardDef.fullArtImage, cardDef.fullArtImage));
     return (
       edges +
+      aura +
       back +
-      `<div class="card-face">${newHtml}${stampHtml}<img class="card-full-art" src="${cardDef.fullArtImage}" alt="${cardDef.name}">` +
+      `<div class="card-face">${newHtml}${stampHtml}<img class="card-full-art" src="${fullArt}" alt="${name}">` +
       `<i class="foil-holo"></i><i class="foil-glare"></i><i class="foil-clearcoat"></i></div>`
     );
   }
   return (
     edges +
+    aura +
     back +
     `<div class="card-face">` +
     `${newHtml}${stampHtml}` +
@@ -1118,13 +1874,13 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
     `<i class="foil-glare"></i>` +
     `<div class="card-plaque">` +
     `<div class="card-head-row">` +
-    `<b class="card-title">${cardDef.name}</b>` +
-    `<span class="card-tag">${cardDef.tag}</span>` +
+    `<b class="card-title">${name}</b>` +
+    `<span class="card-tag">${escapeHtml(cardDef.tag)}</span>` +
     `</div>` +
-    `<p class="card-trait">${cardDef.trait || ''}</p>` +
+    `<p class="card-trait">${escapeHtml(cardDef.trait || '')}</p>` +
     `<div class="card-foot-row">` +
-    `<span class="card-serial">NO. ${cardDef.serial}</span>` +
-    `<span class="card-rarity"><i class="rarity-gems">${cardDef.rarityMark}</i> ${cardDef.rarityLabel}</span>` +
+    `<span class="card-serial">NO. ${escapeHtml(cardDef.serial)}</span>` +
+    `<span class="card-rarity"><i class="rarity-gems">${escapeHtml(cardDef.rarityMark)}</i> ${escapeHtml(cardDef.rarityLabel)}</span>` +
     `</div>` +
     `</div>` +
     `<i class="foil-clearcoat"></i>` +
@@ -1136,7 +1892,7 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
 function computeFanSlot(cardObj) {
   const total = cards.length || 5;
   const offsetIdx = cardObj.slot - (total - 1) / 2;
-  const baseW = cardObj.el.offsetWidth || packWidth * 0.84;
+  const baseW = cardObj.el.offsetWidth || packWidth * CARD_WIDTH_RATIO;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
@@ -1200,7 +1956,8 @@ function flipCard(cardObj, { silentBanner = false } = {}) {
   cardObj.revealed = true;
   cardObj.flippedAt = clockSec;
   cardObj.el.classList.remove('unrevealed');
-  cardObj.el.classList.add('revealed');
+  cardObj.el.classList.add('revealed', 'just-flipped');
+  setTimeout(() => cardObj.el.classList.remove('just-flipped'), 900);
 
   const { def, foilVariant } = cardObj;
   const rank = RARITY_META[def.rarity].rank;
@@ -1252,6 +2009,7 @@ function spawnPackCards() {
     const meta = RARITY_META[def.rarity];
     const el = document.createElement('div');
     el.className = `card rarity-${def.rarity} unrevealed${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
+    el.dataset.rarityCode = def.rarityCode;
     el.style.setProperty('--card-frame-bg', def.frameBg);
     el.style.setProperty('--card-plaque-bg', def.plaqueBg || 'rgba(20, 20, 28, 0.92)');
     el.style.setProperty('--card-edge-color', def.edgeColor);
@@ -1307,16 +2065,27 @@ function spawnPackCards() {
     el.addEventListener('blur', () => {
       cardObj.kbFocused = false;
     });
-    el.addEventListener('click', (e) => {
-      if (cardObj.phase !== 'fanned') return;
-      e.stopPropagation();
+    const activateCard = () => {
+      if (cardObj.phase !== 'fanned') return false;
       if (!cardObj.revealed) {
         flipCard(cardObj);
-        return;
+        return true;
       }
-      if (clockSec - cardObj.flippedAt < 0.24) return;
+      if (clockSec - cardObj.flippedAt < 0.24) return true;
       sound.call('click');
       zoomedCard = zoomedCard === cardObj ? null : cardObj;
+      return true;
+    };
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      activateCard();
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      activateCard();
     });
 
     return cardObj;
@@ -1411,7 +2180,7 @@ function stepCardOrbit(c) {
 
 function hitTestHoveredCard() {
   if (showcaseCard) {
-    const cardW = packWidth * 0.84 * 1.35;
+    const cardW = packWidth * CARD_WIDTH_RATIO * 1.35;
     const cardH = cardW * 1.4;
     showcaseCard.hx = clamp((pointer.x - window.innerWidth / 2) / cardW + 0.5, 0, 1);
     showcaseCard.hy = clamp((pointer.y - window.innerHeight * 0.46) / cardH + 0.5, 0, 1);
@@ -1419,7 +2188,7 @@ function hitTestHoveredCard() {
   }
 
   if (zoomedCard) {
-    const cardW = packWidth * 0.84 * 1.38;
+    const cardW = packWidth * CARD_WIDTH_RATIO * 1.38;
     const cardH = cardW * 1.4;
     const hx = (pointer.x - window.innerWidth / 2) / cardW + 0.5;
     const hy = (pointer.y - window.innerHeight * 0.46) / cardH + 0.5;
@@ -1436,7 +2205,7 @@ function hitTestHoveredCard() {
     const rad = (f.rz * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
-    const w = packWidth * 0.84 * f.s * persp;
+    const w = packWidth * CARD_WIDTH_RATIO * f.s * persp;
     const h = w * 1.4;
     const dx = pointer.x - (window.innerWidth / 2 + f.x * persp);
     const dy = pointer.y - (window.innerHeight * 0.4 + (window.innerHeight * 0.1 + f.y) * persp);
@@ -1451,12 +2220,28 @@ function hitTestHoveredCard() {
   return picked;
 }
 
-/* ---------- 图鉴弹窗渲染与 3D 独立检视 ---------- */
-function spawnShowcaseCard(def, foilLabel = null) {
+function spawnShowcaseCard(def, foilLabel = null, options = {}) {
+  const {
+    originRect = null,
+    returnToBinder = false,
+    binderScrollTop = 0,
+  } = options;
+
+  if (showcaseSettleTimer !== null) {
+    clearTimeout(showcaseSettleTimer);
+    showcaseSettleTimer = null;
+  }
+  if (showcaseReturningEl) {
+    showcaseReturnToken += 1;
+    showcaseReturningEl.remove();
+    showcaseReturningEl = null;
+  }
   dismissShowcaseCard();
+
   const foilVariant = FOIL_VARIANTS.find((f) => f.label === foilLabel) || null;
   const el = document.createElement('div');
-  el.className = `card rarity-${def.rarity} settled revealed front-visible${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
+  el.className = `card showcase-card rarity-${def.rarity} settled revealed front-visible${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
+  el.dataset.rarityCode = def.rarityCode;
   el.style.setProperty('--card-frame-bg', def.frameBg);
   el.style.setProperty('--card-plaque-bg', def.plaqueBg || 'rgba(20, 20, 28, 0.92)');
   el.style.setProperty('--card-edge-color', def.edgeColor);
@@ -1464,7 +2249,24 @@ function spawnShowcaseCard(def, foilLabel = null) {
   el.style.setProperty('--card-window-bg', def.windowBg);
   el.innerHTML = buildCardMarkup(def, { foilVariant });
   el.style.zIndex = '45';
+  el.setAttribute('role', 'button');
+  el.tabIndex = 0;
+  el.setAttribute('aria-label', `${def.name}，点击退出观赏`);
   scene.append(el);
+
+  const baseW = packWidth * CARD_WIDTH_RATIO;
+  const targetScale = Math.min(1.32, (window.innerWidth * 0.78) / baseW);
+  const startPose = originRect
+    ? {
+        x: originRect.left + originRect.width / 2 - window.innerWidth / 2,
+        y: originRect.top + originRect.height / 2 - window.innerHeight / 2,
+        z: 40,
+        rx: 0,
+        ry: 0,
+        rz: 0,
+        s: clamp(originRect.width / baseW, 0.35, targetScale),
+      }
+    : { x: 0, y: 24, z: 60, rx: 0, ry: -24, rz: 0, s: 0.85 };
 
   showcaseCard = {
     el,
@@ -1472,68 +2274,667 @@ function spawnShowcaseCard(def, foilLabel = null) {
     faceEl: el.querySelector('.card-face'),
     hx: 0.5,
     hy: 0.5,
-    pose: createSpringGroup({ x: 0, y: 24, z: 60, rx: 0, ry: -24, rz: 0, s: 0.85 }, 0.48, 0.24),
+    returnToBinder,
+    originRect,
+    binderScrollTop,
+    pose: createSpringGroup(startPose, 0.48, 0.24),
   };
-  showcaseCard.pose.y.to = -window.innerHeight * 0.03;
+  showcaseCard.pose.x.to = 0;
+  showcaseCard.pose.y.to = 0;
   showcaseCard.pose.z.to = 270;
+  showcaseCard.pose.rx.to = 0;
   showcaseCard.pose.ry.to = 0;
-  showcaseCard.pose.s.to = Math.min(1.32, (window.innerWidth * 0.78) / (packWidth * 0.84));
+  showcaseCard.pose.rz.to = 0;
+  showcaseCard.pose.s.to = targetScale;
+
+  showcaseSettleTimer = setTimeout(() => {
+    showcaseSettleTimer = null;
+    if (!showcaseCard || showcaseCard.el !== el) return;
+    for (const spring of Object.values(showcaseCard.pose)) {
+      spring.x = spring.to;
+      spring.v = 0;
+    }
+    el.style.transform =
+      `translate3d(0px, 0px, 270px) rotateZ(0deg) rotateX(0deg) rotateY(0deg) scale(${targetScale})`;
+  }, prefersReducedMotion ? 0 : 780);
 
   el.addEventListener('click', (e) => {
     e.stopPropagation();
     sound.call('click');
-    dismissShowcaseCard();
+    dismissShowcaseCard({ restore: true });
+  });
+
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    sound.call('click');
+    dismissShowcaseCard({ restore: true });
+  });
+
+  requestAnimationFrame(() => el.focus({ preventScroll: true }));
+}
+
+function dismissShowcaseCard({ restore = false } = {}) {
+  if (showcaseSettleTimer !== null) {
+    clearTimeout(showcaseSettleTimer);
+    showcaseSettleTimer = null;
+  }
+  if (!showcaseCard) return;
+
+  const current = showcaseCard;
+  showcaseCard = null;
+  const token = ++showcaseReturnToken;
+  const shouldRestore = restore && current.returnToBinder && current.originRect;
+
+  if (!shouldRestore || prefersReducedMotion) {
+    current.el.remove();
+    if (shouldRestore && token === showcaseReturnToken) {
+      openBinder({
+        scrollTop: current.binderScrollTop,
+        focusCardId: current.def.id,
+        silent: true,
+      });
+    }
+    return;
+  }
+
+  const baseW = packWidth * CARD_WIDTH_RATIO;
+  const targetScale = clamp(current.originRect.width / baseW, 0.2, 2.5);
+  const targetX =
+    current.originRect.left + current.originRect.width / 2 - window.innerWidth / 2;
+  const targetY =
+    current.originRect.top + current.originRect.height / 2 - window.innerHeight / 2;
+  const targetTransform =
+    `translate3d(${targetX}px, ${targetY}px, 0) ` +
+    `rotateX(0deg) rotateY(0deg) scale(${targetScale})`;
+  const fromTransform = current.el.style.transform || 'none';
+
+  current.el.style.pointerEvents = 'none';
+  showcaseReturningEl = current.el;
+
+  const animation = current.el.animate(
+    [
+      { transform: fromTransform, opacity: 1 },
+      { transform: targetTransform, opacity: 0.92 },
+    ],
+    {
+      duration: 320,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'both',
+    },
+  );
+
+  let settled = false;
+  let fallbackTimer = null;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    animation.cancel();
+
+    if (showcaseReturningEl === current.el) showcaseReturningEl = null;
+    current.el.remove();
+
+    if (token === showcaseReturnToken) {
+      openBinder({
+        scrollTop: current.binderScrollTop,
+        focusCardId: current.def.id,
+        silent: true,
+      });
+    }
+  };
+
+  fallbackTimer = setTimeout(finish, 380);
+  animation.finished.then(finish).catch(finish);
+}
+
+const RARITY_FILTER_ORDER = RARITY_ORDER;
+
+function renderBinderFilters() {
+  const packOptions = [
+    { value: 'all', label: '全部' },
+    ...PACK_THEMES
+      .filter((theme) => !theme.isUniversal)
+      .map((theme) => ({
+        value: theme.packCode,
+        label: theme.label || `${theme.name}【${theme.code}】`,
+      })),
+  ];
+
+  packFilterChips.innerHTML = packOptions
+    .map(({ value, label }) => {
+      const active = binderPackFilter === value;
+      return `<button class="binder-filter-chip${active ? ' active' : ''}" type="button" data-pack-filter="${escapeHtml(value)}" aria-pressed="${active}">${escapeHtml(label)}</button>`;
+    })
+    .join('');
+
+  const availableRarities = new Set(CARD_POOL.map((card) => card.rarityCode));
+  const rarityOptions = [
+    { value: 'all', label: '全部' },
+    ...RARITY_FILTER_ORDER
+      .filter((code) => availableRarities.has(code))
+      .map((code) => ({ value: code, label: code })),
+  ];
+
+  rarityFilterChips.innerHTML = rarityOptions
+    .map(({ value, label }) => {
+      const active = binderRarityFilter === value;
+      return `<button class="binder-filter-chip${active ? ' active' : ''}" type="button" data-rarity-filter="${escapeHtml(value)}" aria-pressed="${active}">${escapeHtml(label)}</button>`;
+    })
+    .join('');
+
+  requestAnimationFrame(updatePackFilterScrollbar);
+}
+
+function syncBinderFilterChips() {
+  for (const chip of packFilterChips.querySelectorAll('[data-pack-filter]')) {
+    const active = chip.dataset.packFilter === binderPackFilter;
+    chip.classList.toggle('active', active);
+    chip.setAttribute('aria-pressed', String(active));
+  }
+  for (const chip of rarityFilterChips.querySelectorAll('[data-rarity-filter]')) {
+    const active = chip.dataset.rarityFilter === binderRarityFilter;
+    chip.classList.toggle('active', active);
+    chip.setAttribute('aria-pressed', String(active));
+  }
+}
+
+let packFilterDrag = null;
+
+function updatePackFilterScrollbar() {
+  if (!packFilterChips || !packFilterScrollbar || !packFilterThumb) return;
+
+  const maxScroll = packFilterChips.scrollWidth - packFilterChips.clientWidth;
+
+  if (maxScroll <= 1 || packFilterChips.clientWidth <= 0) {
+    packFilterScrollbar.hidden = true;
+    return;
+  }
+
+  packFilterScrollbar.hidden = false;
+
+  const trackWidth = packFilterScrollbar.clientWidth;
+  const thumbWidth = Math.max(
+    24,
+    Math.round(trackWidth * (packFilterChips.clientWidth / packFilterChips.scrollWidth)),
+  );
+  const maxThumbLeft = Math.max(0, trackWidth - thumbWidth);
+  const left = maxScroll ? (packFilterChips.scrollLeft / maxScroll) * maxThumbLeft : 0;
+
+  packFilterThumb.style.width = `${thumbWidth}px`;
+  packFilterThumb.style.transform = `translate3d(${left}px, 0, 0)`;
+}
+
+function endPackFilterDrag() {
+  packFilterDrag = null;
+  packFilterScrollbar.classList.remove('is-dragging');
+}
+
+let packFilterScrollFrame = 0;
+function schedulePackFilterScrollbar() {
+  if (packFilterScrollFrame) return;
+  packFilterScrollFrame = requestAnimationFrame(() => {
+    packFilterScrollFrame = 0;
+    updatePackFilterScrollbar();
   });
 }
 
-function dismissShowcaseCard() {
-  if (!showcaseCard) return;
-  showcaseCard.el.remove();
-  showcaseCard = null;
+packFilterChips.addEventListener('scroll', schedulePackFilterScrollbar, { passive: true });
+
+packFilterScrollbar.addEventListener('pointerdown', (event) => {
+  if (packFilterScrollbar.hidden) return;
+  event.preventDefault();
+
+  const rect = packFilterScrollbar.getBoundingClientRect();
+  const thumbRect = packFilterThumb.getBoundingClientRect();
+  const maxScroll = packFilterChips.scrollWidth - packFilterChips.clientWidth;
+  const ratio = clamp((event.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+  const nearThumb =
+    event.clientX >= thumbRect.left - 8 &&
+    event.clientX <= thumbRect.right + 8;
+
+  if (nearThumb && maxScroll > 0) {
+    packFilterScrollbar.setPointerCapture(event.pointerId);
+    packFilterDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScroll: packFilterChips.scrollLeft,
+      trackWidth: rect.width,
+      thumbWidth: packFilterThumb.offsetWidth,
+    };
+    packFilterScrollbar.classList.add('is-dragging');
+    return;
+  }
+
+  packFilterChips.scrollLeft = ratio * maxScroll;
+  updatePackFilterScrollbar();
+});
+
+packFilterScrollbar.addEventListener('pointermove', (event) => {
+  if (!packFilterDrag || event.pointerId !== packFilterDrag.pointerId) return;
+
+  const maxScroll = packFilterChips.scrollWidth - packFilterChips.clientWidth;
+  const maxThumbLeft = Math.max(0, packFilterDrag.trackWidth - packFilterDrag.thumbWidth);
+  if (maxScroll <= 0 || maxThumbLeft <= 0) return;
+
+  const delta = event.clientX - packFilterDrag.startX;
+  packFilterChips.scrollLeft = packFilterDrag.startScroll + (delta / maxThumbLeft) * maxScroll;
+});
+
+for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  packFilterScrollbar.addEventListener(eventName, endPackFilterDrag);
 }
 
-function renderBinderGrid() {
+window.addEventListener('resize', schedulePackFilterScrollbar);
+if ('ResizeObserver' in window) {
+  new ResizeObserver(schedulePackFilterScrollbar).observe(packFilterChips);
+}
+
+const BINDER_PAGE_SIZE = 48;
+const BINDER_SENTINEL_MARGIN = 640;
+const BINDER_RARITY_RANK = new Map(RARITY_ORDER.map((code, index) => [code, index]));
+const BINDER_CARD_INDEX = new Map(CARD_POOL.map((def, index) => [def.id, index]));
+let binderFilteredCards = [];
+
+function sortBinderCards(cards) {
+  const allRarity = binderRarityFilter === 'all';
+
+  cards.sort((a, b) => {
+    const aRec = binderState.owned[a.id];
+    const bRec = binderState.owned[b.id];
+    const aOwned = Boolean(aRec);
+    const bOwned = Boolean(bRec);
+
+    if (aOwned !== bOwned) return aOwned ? -1 : 1;
+
+    if (aOwned) {
+      if (allRarity) {
+        const rankDiff =
+          (BINDER_RARITY_RANK.get(b.rarityCode) ?? -1) -
+          (BINDER_RARITY_RANK.get(a.rarityCode) ?? -1);
+        if (rankDiff !== 0) return rankDiff;
+      }
+
+      const acquiredDiff =
+        (bRec?.acquiredOrder ?? 0) - (aRec?.acquiredOrder ?? 0);
+      if (acquiredDiff !== 0) return acquiredDiff;
+    } else if (allRarity) {
+      const rankDiff =
+        (BINDER_RARITY_RANK.get(b.rarityCode) ?? -1) -
+        (BINDER_RARITY_RANK.get(a.rarityCode) ?? -1);
+      if (rankDiff !== 0) return rankDiff;
+    }
+
+    return (BINDER_CARD_INDEX.get(a.id) ?? 0) - (BINDER_CARD_INDEX.get(b.id) ?? 0);
+  });
+
+  return cards;
+}
+let binderRenderedCount = 0;
+let binderSentinel = null;
+let binderScrollFrame = 0;
+
+function buildBinderSlot(def) {
+  const rec = binderState.owned[def.id];
+  const unlocked = Boolean(rec);
+  const name = escapeHtml(def.name);
+  const serial = escapeHtml(def.serial);
+  const foilTag = unlocked && rec.foils?.length
+    ? `<span class="binder-foil-pill">${escapeHtml(rec.foils[0])}</span>`
+    : '';
+  const countTag = unlocked ? `<span class="binder-count-pill">x${escapeHtml(rec.count)}</span>` : '';
+  const art = unlocked
+    ? `<img src="${escapeHtml(safeAssetUrl(def.character.image, def.character.image))}" alt="${name}" loading="lazy" decoding="async">`
+    : '<span class="binder-art-placeholder" aria-hidden="true"></span>';
+  const inlineStyle = unlocked
+    ? `--slot-bg:${escapeHtml(def.frameBg)};--slot-plaque:${escapeHtml(def.plaqueBg)};--slot-ink:${escapeHtml(def.textColor)};--slot-win:${escapeHtml(def.windowBg)}`
+    : '';
+
+  return `<button
+    class="binder-slot ${unlocked ? 'unlocked' : 'locked'}"
+    type="button"
+    data-card-id="${escapeHtml(def.id)}"
+    aria-label="${unlocked ? `${name}，${escapeHtml(def.rarityLabel)}，编号 ${serial}` : '未解锁卡牌'}"
+    title="${unlocked ? `${name} · ${serial}` : '未解锁卡牌'}"
+    ${unlocked ? '' : 'disabled'}
+    style="${inlineStyle}"
+  >
+    <div class="binder-art">
+      ${foilTag}
+      ${countTag}
+      ${art}
+    </div>
+    <div class="binder-plaque">
+      <span class="binder-meta-name">${unlocked ? name : 'UNREVEALED'}</span>
+      <div class="binder-meta-sub">
+        <span>NO. ${serial}</span>
+        <span>${escapeHtml(def.rarityMark)}</span>
+      </div>
+    </div>
+  </button>`;
+}
+
+function appendBinderCards(count = BINDER_PAGE_SIZE) {
+  if (!binderFilteredCards.length || binderRenderedCount >= binderFilteredCards.length) return;
+
+  const end = Math.min(binderRenderedCount + count, binderFilteredCards.length);
+  const page = document.createElement('div');
+  page.className = 'binder-page';
+  page.innerHTML = binderFilteredCards
+    .slice(binderRenderedCount, end)
+    .map(buildBinderSlot)
+    .join('');
+
+  if (binderSentinel && binderSentinel.parentNode === binderGrid) {
+    binderGrid.insertBefore(page, binderSentinel);
+  } else {
+    binderGrid.append(page);
+  }
+  binderRenderedCount = end;
+  if (binderSentinel) {
+    binderSentinel.textContent = `已显示 ${binderRenderedCount} / ${binderFilteredCards.length}`;
+  }
+}
+
+function renderBinderGrid({ focusCardId = null } = {}) {
+  binderFilteredCards = CARD_POOL.filter((def) => {
+    const packMatch = binderPackFilter === 'all' || def.packCode === binderPackFilter;
+    const rarityMatch = binderRarityFilter === 'all' || def.rarityCode === binderRarityFilter;
+    return packMatch && rarityMatch;
+  });
+  sortBinderCards(binderFilteredCards);
+
   const unlockedCount = Object.keys(binderState.owned).length;
   const totalCards = Object.values(binderState.owned).reduce((sum, rec) => sum + rec.count, 0);
-  binderStatsText.textContent = `图鉴进度 ${unlockedCount} / ${CARD_POOL.length} · 已拆 ${binderState.packsOpened} 包 · 累计收录 ${totalCards} 张`;
+  const filteredUnlocked = binderFilteredCards.reduce(
+    (sum, def) => sum + (binderState.owned[def.id] ? 1 : 0),
+    0,
+  );
+  const filterText =
+    binderPackFilter === 'all' && binderRarityFilter === 'all'
+      ? ''
+      : ` · 当前筛选 ${filteredUnlocked} / ${binderFilteredCards.length}`;
+  binderStatsText.textContent = `图鉴进度 ${unlockedCount} / ${CARD_POOL.length} · 已拆 ${binderState.packsOpened} 包 · 累计收录 ${totalCards} 张${filterText}`;
 
-  binderGrid.innerHTML = CARD_POOL.map((def) => {
-    const rec = binderState.owned[def.id];
-    const unlocked = Boolean(rec);
-    const foilTag = unlocked && rec.foils?.length ? `<span class="binder-foil-pill">${rec.foils[0]}</span>` : '';
-    const countTag = unlocked ? `<span class="binder-count-pill">x${rec.count}</span>` : '';
+  binderRenderedCount = 0;
+  binderSentinel = null;
+  binderGrid.replaceChildren();
+  if (!focusCardId) binderGrid.scrollTop = 0;
 
-    return `<button
-      class="binder-slot ${unlocked ? 'unlocked' : 'locked'}"
-      type="button"
-      data-card-id="${def.id}"
-      ${unlocked ? '' : 'disabled'}
-      style="${unlocked ? `--slot-bg:${def.frameBg};--slot-plaque:${def.plaqueBg};--slot-ink:${def.textColor};--slot-win:${def.windowBg}` : ''}"
-    >
-      <div class="binder-art">
-        ${foilTag}
-        ${countTag}
-        <img src="${def.character.image}" alt="${unlocked ? def.name : '未解锁角色'}">
-      </div>
-      <div class="binder-plaque">
-        <span class="binder-meta-name">${unlocked ? def.name : 'UNREVEALED'}</span>
-        <div class="binder-meta-sub">
-          <span>NO. ${def.serial}</span>
-          <span>${def.rarityMark}</span>
-        </div>
-      </div>
-    </button>`;
-  }).join('');
+  if (!binderFilteredCards.length) {
+    binderGrid.innerHTML = '<p class="binder-empty">当前筛选暂无卡牌</p>';
+    return;
+  }
+
+  let initialCount = BINDER_PAGE_SIZE;
+  if (focusCardId) {
+    const focusIndex = binderFilteredCards.findIndex((def) => def.id === focusCardId);
+    if (focusIndex >= 0) initialCount = Math.max(initialCount, focusIndex + 1);
+  }
+  appendBinderCards(initialCount);
+
+  binderSentinel = document.createElement('div');
+  binderSentinel.className = 'binder-sentinel';
+  binderSentinel.textContent = `已显示 ${binderRenderedCount} / ${binderFilteredCards.length}`;
+  binderGrid.append(binderSentinel);
 }
 
-function openBinder() {
-  sound.call('click');
-  renderBinderGrid();
+binderGrid.addEventListener('scroll', () => {
+  if (binderScrollFrame) return;
+  binderScrollFrame = requestAnimationFrame(() => {
+    binderScrollFrame = 0;
+    if (binderRenderedCount >= binderFilteredCards.length) return;
+    if (binderGrid.scrollTop + binderGrid.clientHeight >= binderGrid.scrollHeight - BINDER_SENTINEL_MARGIN) {
+      appendBinderCards();
+    }
+  });
+}, { passive: true });
+
+function getBinderFloatCardSize(stageRect) {
+  const width = Math.max(
+    150,
+    Math.min(stageRect.width * 0.5, stageRect.height * 0.56, 360),
+  );
+  return { width, height: width * 1.4 };
+}
+
+function resetBinderFloatTilt() {
+  if (binderFloatPointerFrame) {
+    cancelAnimationFrame(binderFloatPointerFrame);
+    binderFloatPointerFrame = 0;
+  }
+  if (!binderFloat) return;
+  binderFloat.cardEl.style.transform = '';
+  binderFloat.cardEl.style.removeProperty('--px');
+  binderFloat.cardEl.style.removeProperty('--py');
+  binderFloat.cardEl.style.removeProperty('--hyp');
+}
+
+function handleBinderFloatPointerMove(event) {
+  if (!binderFloat || binderFloat.closing) return;
+
+  const { clientX, clientY } = event;
+  if (binderFloatPointerFrame) return;
+  binderFloatPointerFrame = requestAnimationFrame(() => {
+    binderFloatPointerFrame = 0;
+    if (!binderFloat || binderFloat.closing) return;
+
+    const rect = binderFloat.stageRect;
+    if (!rect) return;
+    const hx = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+    const hy = clamp((clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+
+    binderFloat.cardEl.style.transform =
+      `perspective(1000px) rotateX(${((0.5 - hy) * 10).toFixed(2)}deg) ` +
+      `rotateY(${((hx - 0.5) * 12).toFixed(2)}deg)`;
+    binderFloat.cardEl.style.setProperty('--px', (hx * 100).toFixed(1));
+    binderFloat.cardEl.style.setProperty('--py', ((1 - hy) * 100).toFixed(1));
+    binderFloat.cardEl.style.setProperty(
+      '--hyp',
+      Math.min(1, Math.hypot(hx - 0.5, hy - 0.5) * 2).toFixed(3),
+    );
+  });
+}
+
+function openBinderFloat(def, foilLabel, originRect) {
+  closeBinderFloat({ immediate: true });
+
+  const foilVariant = FOIL_VARIANTS.find((f) => f.label === foilLabel) || null;
+  binderCardFloat.hidden = false;
+  binderGrid.inert = true;
+
+  const stageRect = binderCardFloatStage.getBoundingClientRect();
+  const size = getBinderFloatCardSize(stageRect);
+  const frame = document.createElement('div');
+  frame.className = 'binder-float-card-frame';
+  frame.style.width = `${size.width}px`;
+  frame.style.height = `${size.height}px`;
+  frame.style.marginLeft = `${-size.width / 2}px`;
+  frame.style.marginTop = `${-size.height / 2}px`;
+
+  const cardEl = document.createElement('div');
+  cardEl.className = `card binder-float-card rarity-${def.rarity} settled revealed front-visible${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
+  cardEl.dataset.rarityCode = def.rarityCode;
+  cardEl.style.setProperty('--card-frame-bg', def.frameBg);
+  cardEl.style.setProperty('--card-plaque-bg', def.plaqueBg || 'rgba(20, 20, 28, 0.92)');
+  cardEl.style.setProperty('--card-edge-color', def.edgeColor);
+  cardEl.style.setProperty('--card-text-color', def.textColor);
+  cardEl.style.setProperty('--card-window-bg', def.windowBg);
+  cardEl.innerHTML = buildCardMarkup(def, { foilVariant });
+  frame.append(cardEl);
+  binderCardFloatStage.replaceChildren(frame);
+
+  const tileRect = originRect || binderGrid
+    .querySelector(`.binder-slot[data-card-id="${def.id}"]`)
+    ?.getBoundingClientRect();
+  const stageCenterX = stageRect.left + stageRect.width / 2;
+  const stageCenterY = stageRect.top + stageRect.height / 2;
+  const startX = tileRect ? tileRect.left + tileRect.width / 2 - stageCenterX : 0;
+  const startY = tileRect ? tileRect.top + tileRect.height / 2 - stageCenterY : 24;
+  const startScale = tileRect
+    ? clamp(tileRect.width / size.width, 0.2, 1)
+    : 0.82;
+
+  frame.style.transform =
+    `translate3d(${startX}px, ${startY}px, 0) scale(${startScale})`;
+
+  const entryAnimation = frame.animate(
+    [
+      {
+        transform: `translate3d(${startX}px, ${startY}px, 0) scale(${startScale})`,
+        opacity: 0.74,
+      },
+      { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+    ],
+    {
+      duration: prefersReducedMotion ? 120 : 460,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'both',
+    },
+  );
+
+  binderFloat = {
+    def,
+    frame,
+    cardEl,
+    stageRect,
+    originRect: tileRect
+      ? {
+          left: tileRect.left,
+          top: tileRect.top,
+          width: tileRect.width,
+          height: tileRect.height,
+        }
+      : null,
+    entryAnimation,
+    closing: false,
+  };
+
+  let entrySettled = false;
+  let entryFallback = null;
+  const finalizeEntry = () => {
+    if (entrySettled) return;
+    entrySettled = true;
+    if (entryFallback !== null) clearTimeout(entryFallback);
+    entryAnimation.cancel();
+    if (frame.isConnected) {
+      frame.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      frame.style.opacity = '1';
+    }
+  };
+  entryFallback = setTimeout(finalizeEntry, prefersReducedMotion ? 160 : 620);
+  entryAnimation.finished.then(finalizeEntry).catch(finalizeEntry);
+  binderFloat.entryFallback = entryFallback;
+
+  cardEl.addEventListener('click', (event) => event.stopPropagation());
+  cardEl.addEventListener('pointerdown', (event) => event.stopPropagation());
+}
+
+function closeBinderFloat({ immediate = false } = {}) {
+  if (!binderFloat) return;
+
+  const current = binderFloat;
+  binderFloat = null;
+  current.closing = true;
+  resetBinderFloatTilt();
+  current.entryAnimation.cancel();
+  if (current.entryFallback !== null) clearTimeout(current.entryFallback);
+
+  const slot = binderGrid.querySelector(`.binder-slot[data-card-id="${current.def.id}"]`);
+  const tileRect = slot?.getBoundingClientRect() || current.originRect;
+  const stageRect = binderCardFloatStage.getBoundingClientRect();
+  const stageCenterX = stageRect.left + stageRect.width / 2;
+  const stageCenterY = stageRect.top + stageRect.height / 2;
+  const targetScale = tileRect
+    ? clamp(tileRect.width / Math.max(1, current.frame.offsetWidth), 0.15, 1.5)
+    : 0.5;
+  const targetX = tileRect ? tileRect.left + tileRect.width / 2 - stageCenterX : 0;
+  const targetY = tileRect ? tileRect.top + tileRect.height / 2 - stageCenterY : 0;
+  const targetTransform =
+    `translate3d(${targetX}px, ${targetY}px, 0) scale(${targetScale})`;
+
+  let settled = false;
+  let fallbackTimer = null;
+  const finish = () => {
+    if (binderFloat || settled) return;
+    settled = true;
+    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+
+    binderCardFloat.hidden = true;
+    binderCardFloatStage.replaceChildren();
+    binderGrid.inert = false;
+
+    if (slot) {
+      slot.classList.add('return-highlight');
+      setTimeout(() => slot.classList.remove('return-highlight'), 720);
+    }
+  };
+
+  if (immediate || prefersReducedMotion || !tileRect) {
+    finish();
+    return;
+  }
+
+  const fromTransform = current.frame.style.transform || 'none';
+  const animation = current.frame.animate(
+    [
+      { transform: fromTransform, opacity: 1 },
+      { transform: targetTransform, opacity: 0.8 },
+    ],
+    {
+      duration: 340,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'both',
+    },
+  );
+
+  fallbackTimer = setTimeout(finish, 400);
+  animation.finished.then(finish).catch(finish);
+}
+
+binderCardFloat.addEventListener('click', (event) => {
+  if (!binderFloat || binderFloat.closing) return;
+  if (event.target.closest('.binder-float-card-frame')) return;
+  closeBinderFloat();
+});
+
+binderCardFloatStage.addEventListener('pointermove', handleBinderFloatPointerMove);
+binderCardFloatStage.addEventListener('pointerleave', resetBinderFloatTilt);
+
+function openBinder({ scrollTop = null, focusCardId = null, silent = false } = {}) {
+  closeBinderFloat({ immediate: true });
+  showcaseReturnToken += 1;
+  if (showcaseReturningEl) {
+    showcaseReturningEl.remove();
+    showcaseReturningEl = null;
+  }
+
+  if (!silent) sound.call('click');
+  zoomedCard = null;
+  setPackMenuOpen(false);
+  renderBinderGrid({ focusCardId });
   binderModal.hidden = false;
+
+  requestAnimationFrame(() => {
+    updatePackFilterScrollbar();
+
+    if (scrollTop !== null) binderGrid.scrollTop = scrollTop;
+
+    if (focusCardId) {
+      const slot = binderGrid.querySelector(`[data-card-id="${focusCardId}"]`);
+      slot?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (slot) {
+        slot.classList.add('return-highlight');
+        setTimeout(() => slot.classList.remove('return-highlight'), 720);
+      }
+    }
+  });
 }
 
 function closeBinder() {
   if (binderModal.hidden) return;
+  closeBinderFloat({ immediate: true });
   binderModal.hidden = true;
 }
 
@@ -1552,38 +2953,62 @@ binderBackdrop.addEventListener('click', closeBinder);
 
 resetBinderBtn.addEventListener('click', () => {
   sound.call('click');
-  binderState = { packsOpened: 0, pitySinceUltra: 0, owned: {} };
+  binderState = {
+    packsOpened: 0,
+    pitySinceUltra: 0,
+    owned: {},
+    universalUnlocked: binderState.universalUnlocked,
+    acquisitionCounter: 0,
+  };
+  binderPackFilter = 'all';
+  binderRarityFilter = 'all';
   saveBinderState();
   updateHud();
+  renderBinderFilters();
+  renderBinderGrid();
+});
+
+packFilterChips.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-pack-filter]');
+  if (!chip) return;
+  if (binderPackFilter === chip.dataset.packFilter) return;
+  binderPackFilter = chip.dataset.packFilter;
+  sound.call('click');
+  syncBinderFilterChips();
+  renderBinderGrid();
+});
+
+rarityFilterChips.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-rarity-filter]');
+  if (!chip) return;
+  if (binderRarityFilter === chip.dataset.rarityFilter) return;
+  binderRarityFilter = chip.dataset.rarityFilter;
+  sound.call('click');
+  syncBinderFilterChips();
   renderBinderGrid();
 });
 
 binderGrid.addEventListener('click', (e) => {
   const slotBtn = e.target.closest('.binder-slot.unlocked');
   if (!slotBtn) return;
+  e.stopPropagation();
+
   const def = CARD_POOL.find((c) => c.id === slotBtn.dataset.cardId);
   if (!def) return;
-  const rec = binderState.owned[def.id];
-  sound.call('click');
-  closeBinder();
 
-  const onStage = stageState === 'spread' && cards.find((c) => c.def.id === def.id && c.revealed);
-  if (onStage) {
-    zoomedCard = onStage;
-  } else {
-    spawnShowcaseCard(def, rec?.foils?.[0] || null);
-  }
+  const rec = binderState.owned[def.id];
+
+  sound.call('click');
+  openBinderFloat(def, rec?.foils?.[0] || null, slotBtn.getBoundingClientRect());
 });
 
-/* ---------- 欧皇包武装切换 ---------- */
 luckBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   sound.call('click');
   luckArmed = !luckArmed;
 
-  // 若当前卡包尚未开始撕裂，实时切换当前卡包内容与流光，并触发 360° 炫金觉醒翻转
   if ((stageState === 'idle' || stageState === 'enter') && tearState.p.to === 0) {
-    currentPackRoll = generatePackRoll({ forceGod: luckArmed });
+    currentPackRoll = generatePackRoll({ forceGod: luckArmed, packCode: currentTheme?.packCode });
     syncPackGodVisual();
     if (luckArmed) {
       if (!prefersReducedMotion) {
@@ -1620,24 +3045,174 @@ function syncPackGodVisual() {
   editionTag.textContent = isGod ? 'GOD PACK · OMNI' : `${currentTheme.name} · ${currentTheme.code}`;
 }
 
-/* ---------- 新卡包入场与撕包事件 ---------- */
-function enterFreshPack() {
+function applyPackTheme(theme) {
+  document.documentElement.style.setProperty('--pack-ratio', theme.packRatio || 0.495);
+  pack.style.setProperty('--pack-color', theme.color);
+  pack.style.setProperty('--pack-highlight', theme.highlight);
+  pack.style.setProperty('--pack-shadow', theme.shadow);
+
+  const artUrl = theme.packaging ? safeAssetUrl(theme.packaging) : '';
+  if (artUrl) {
+    pack.style.setProperty('--pack-art', `url("${escapeHtml(artUrl)}")`);
+    pack.style.setProperty(
+      '--pack-art-size',
+      theme.packagingFit === 'contain' ? 'contain' : '100% 100%',
+    );
+    pack.classList.add('has-packaging');
+  } else {
+    pack.style.removeProperty('--pack-art');
+    pack.style.removeProperty('--pack-art-size');
+    pack.classList.remove('has-packaging');
+  }
+
+  randomizeFoilShading(pack.style);
+}
+
+function renderPackMenu() {
+  const activeCode = (currentTheme || PACK_THEMES[0]).packCode;
+
+  packSelectMenu.innerHTML = PACK_THEMES.map((theme) => {
+    const locked = Boolean(theme.isUniversal && !binderState.universalUnlocked);
+    const selected = !locked && theme.packCode === activeCode;
+    const count = getPackPool(theme.packCode).length;
+    const label = theme.label || `${theme.name}【${theme.code}】`;
+    const status = locked
+      ? `未解锁 · 已拆 ${Math.min(binderState.packsOpened, theme.unlockPacks)} / ${theme.unlockPacks} 包`
+      : `${count} 张${theme.isUniversal ? ' · 全部类型' : ''} · ${formatPackRateTitle(theme.packCode)}`;
+
+    return `<button class="pack-option${locked ? ' locked' : ''}" type="button" role="option" aria-selected="${selected}" aria-disabled="${locked}" data-pack-code="${escapeHtml(theme.packCode)}" ${locked ? 'disabled' : ''}>
+      <i class="pack-option-swatch" style="--swatch:${escapeHtml(theme.color)}" aria-hidden="true"></i>
+      <span class="pack-option-main">
+        <strong>${escapeHtml(label)}</strong>
+        <span>${escapeHtml(status)}</span>
+      </span>
+      <span class="pack-option-check" aria-hidden="true">${locked ? '锁' : '✓'}</span>
+    </button>`;
+  }).join('');
+}
+
+function updatePackSelector() {
+  const theme = currentTheme || PACK_THEMES[0];
+  packSelectLabel.textContent = theme.isUniversal ? theme.name : `${theme.code} · ${theme.name}`;
+  packSwatch.style.background = theme.color;
+  packSwatch.style.boxShadow = `0 0 10px ${theme.highlight}, inset 0 0 0 1px rgba(255,255,255,0.42)`;
+  packSelectBtn.setAttribute('aria-label', `切换卡包，当前 ${theme.label || theme.name}`);
+  packSelectBtn.title = theme.label || theme.name;
+  renderPackMenu();
+}
+
+function setPackMenuOpen(open) {
+  const wasOpen = !packSelectMenu.hidden;
+  packSelectMenu.hidden = !open;
+  packSelectBtn.setAttribute('aria-expanded', String(open));
+
+  if (!open && wasOpen && packSelectMenu.contains(document.activeElement)) {
+    packSelectBtn.focus({ preventScroll: true });
+  }
+}
+
+function emitPackSwitchFeedback(theme) {
+  if (prefersReducedMotion) return;
+
+  packPose.ry.v += 230;
+  packPose.rz.v += 36;
+  packPose.y.v -= 70;
+
+  const [sx, sy] = stageToScreen(packPose.x.x, packPose.y.x, 18);
+  shockRings.push({
+    x: sx,
+    y: sy,
+    r0: packWidth * 0.3,
+    r1: packWidth * 1.05,
+    age: 0,
+    life: 0.44,
+    color: theme.highlight,
+    width: 3.2,
+  });
+}
+
+function isPackDrawLocked() {
+  if (!packDrawLocked) return false;
+  const allRevealed =
+    stageState === 'spread' &&
+    cards.length > 0 &&
+    cards.every((card) => card.revealed);
+  return !allRevealed;
+}
+
+let packSelectLockedUi = null;
+function syncPackSelectLockUi() {
+  const locked = isPackDrawLocked();
+  if (locked === packSelectLockedUi) return;
+  packSelectLockedUi = locked;
+  packSelectBtn.classList.toggle('is-locked', locked);
+  packSelectBtn.setAttribute('aria-disabled', String(locked));
+  packSelectBtn.title = locked
+    ? '拆包进行中，当前卡包已锁定'
+    : currentTheme?.label || currentTheme?.name || '切换卡包';
+}
+
+function selectPack(theme) {
+  if (!theme) return;
+  setPackMenuOpen(false);
+  if (currentTheme?.packCode === theme.packCode) return;
+
+  if (isPackDrawLocked()) {
+    sound.call('click');
+    liveStatus.textContent = '本次拆包尚未完成，当前卡包已锁定，请先翻完本轮卡牌。';
+    return;
+  }
+
+  if (theme.isUniversal && !binderState.universalUnlocked) {
+    liveStatus.textContent = `通用包需累计拆开 ${theme.unlockPacks} 包后解锁，当前 ${binderState.packsOpened} / ${theme.unlockPacks}。`;
+    return;
+  }
+
+  sound.call('click');
+
+  const isFresh = (stageState === 'idle' || stageState === 'enter') && tearState.p.to === 0;
+  if (isFresh) {
+    currentTheme = theme;
+    applyPackTheme(theme);
+    measureStage();
+    currentPackRoll = generatePackRoll({ forceGod: luckArmed, packCode: theme.packCode });
+    syncPackGodVisual();
+    updatePackSelector();
+    updateHud();
+    emitPackSwitchFeedback(theme);
+    liveStatus.textContent = `已切换到 ${theme.label || theme.name}，撕开封口即可抽取该卡包。`;
+    return;
+  }
+
+  for (const c of cards) c.el.remove();
+  cards = [];
+  zoomedCard = null;
+  flipAllBtn.hidden = true;
+  againBtn.hidden = true;
+  enterFreshPack({ theme });
+  liveStatus.textContent = `已切换到 ${theme.label || theme.name}，新卡包已就绪。`;
+}
+
+function enterFreshPack({ theme = null } = {}) {
   stageState = 'enter';
+  packDrawLocked = false;
   zoomedCard = null;
   dismissShowcaseCard();
   pullBanner.hidden = true;
+  setPackMenuOpen(false);
 
-  const candidates = PACK_THEMES.filter((t) => t !== currentTheme);
-  currentTheme = candidates[Math.floor(rand(0, candidates.length))];
+  currentTheme =
+    theme ||
+    currentTheme ||
+    PACK_THEMES.find((item) => item.isDefault) ||
+    PACK_THEMES[0];
+  currentPackRoll = generatePackRoll({ forceGod: luckArmed, packCode: currentTheme.packCode });
 
-  currentPackRoll = generatePackRoll({ forceGod: luckArmed });
-
-  pack.style.setProperty('--pack-color', currentTheme.color);
-  pack.style.setProperty('--pack-highlight', currentTheme.highlight);
-  pack.style.setProperty('--pack-shadow', currentTheme.shadow);
-  randomizeFoilShading(pack.style);
+  applyPackTheme(currentTheme);
+  measureStage();
   generateTearLine();
   syncPackGodVisual();
+  updatePackSelector();
   updateHud();
 
   gestureHint.textContent = '按住封口横向拖动撕开 · 可先摇包透视稀有度';
@@ -1696,6 +3271,8 @@ function enterFreshPack() {
 }
 
 function activateTearingFeedback() {
+  packDrawLocked = true;
+  setPackMenuOpen(false);
   gestureHint.classList.add('hidden');
   shakeBtn.hidden = true;
   packAura.classList.remove('active', 'god-mode');
@@ -1716,14 +3293,15 @@ function triggerPackBurst() {
   if (dragSession && grabZone.hasPointerCapture(dragSession.id)) {
     grabZone.releasePointerCapture(dragSession.id);
   }
+  packDrawLocked = true;
   stageState = 'open';
   openedAtSec = clockSec;
   dragSession = null;
   shakeBtn.hidden = true;
   packAura.classList.remove('active', 'god-mode');
 
-  // 结算开包计数与保底进度
   binderState.packsOpened += 1;
+
   if (currentPackRoll.maxRank >= 4) {
     binderState.pitySinceUltra = 0;
   } else {
@@ -1793,7 +3371,6 @@ function triggerPackBurst() {
   }
 }
 
-/* ---------- 指针、横扫翻牌与键盘交互 ---------- */
 shakeBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   dismissShowcaseCard();
@@ -1906,11 +3483,14 @@ grabZone.addEventListener('click', (e) => {
 });
 
 window.addEventListener('click', () => {
-  if (showcaseCard) dismissShowcaseCard();
+  if (showcaseCard) {
+    dismissShowcaseCard({ restore: Boolean(showcaseCard.returnToBinder) });
+  }
   if (zoomedCard) zoomedCard = null;
 });
 
 window.addEventListener('pointermove', (e) => {
+  if (!e.isPrimary && activePointerId !== e.pointerId) return;
   const vx = Math.abs(e.clientX - pointer.prevX);
   pointer.prevX = e.clientX;
   pointer.x = e.clientX;
@@ -1939,24 +3519,33 @@ window.addEventListener('pointermove', (e) => {
 });
 
 window.addEventListener('pointerdown', (e) => {
+  activePointers.add(e.pointerId);
+  if (activePointers.size === 1) activePointerId = e.pointerId;
+  pointer.down = activePointers.size > 0;
+  if (!e.isPrimary && activePointerId !== e.pointerId) return;
   pointer.x = e.clientX;
   pointer.y = e.clientY;
   pointer.prevX = e.clientX;
   pointer.inside = true;
-  pointer.down = true;
   pointer.isTouch = e.pointerType !== 'mouse';
   pointer.tapped = true;
 });
 
-window.addEventListener('pointerup', () => {
-  pointer.down = false;
-});
-window.addEventListener('pointercancel', () => {
-  pointer.down = false;
-});
+function releasePointer(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointerId === e.pointerId) {
+    activePointerId = activePointers.values().next().value ?? null;
+  }
+  pointer.down = activePointers.size > 0;
+}
+window.addEventListener('pointerup', releasePointer);
+window.addEventListener('pointercancel', releasePointer);
 
-document.documentElement.addEventListener('pointerleave', () => {
+document.documentElement.addEventListener('pointerleave', (e) => {
+  if (e.pointerType !== 'mouse') return;
   pointer.inside = false;
+  activePointers.clear();
+  activePointerId = null;
   pointer.down = false;
 });
 
@@ -1980,12 +3569,20 @@ window.addEventListener('resize', () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (!packSelectMenu.hidden) {
+      setPackMenuOpen(false);
+      return;
+    }
+    if (binderFloat) {
+      closeBinderFloat();
+      return;
+    }
     if (!binderModal.hidden) {
       closeBinder();
       return;
     }
     if (showcaseCard) {
-      dismissShowcaseCard();
+      dismissShowcaseCard({ restore: Boolean(showcaseCard.returnToBinder) });
       return;
     }
     if (zoomedCard) {
@@ -2013,8 +3610,49 @@ againBtn.addEventListener('click', (e) => {
   if (openedByKeyboard) grabZone.focus();
 });
 
-/* ---------- 主渲染循环 ---------- */
+packSelectBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (isPackDrawLocked()) {
+    setPackMenuOpen(false);
+    sound.call('click');
+    liveStatus.textContent = '本次拆包尚未完成，当前卡包已锁定，请先翻完本轮卡牌。';
+    return;
+  }
+  const willOpen = packSelectMenu.hidden;
+  if (willOpen) renderPackMenu();
+  setPackMenuOpen(willOpen);
+  if (willOpen) {
+    sound.call('click');
+    requestAnimationFrame(() => {
+      packSelectMenu.querySelector('.pack-option[aria-selected="true"]')?.focus({ preventScroll: true });
+    });
+  }
+});
+
+packSelectMenu.addEventListener('click', (e) => {
+  const option = e.target.closest('[data-pack-code]');
+  if (!option) return;
+  const theme = PACK_THEMES.find((item) => item.packCode === option.dataset.packCode);
+  selectPack(theme);
+});
+
+document.addEventListener('click', (e) => {
+  if (packSelectMenu.hidden) return;
+  if (packSelectBtn.contains(e.target) || packSelectMenu.contains(e.target)) return;
+  setPackMenuOpen(false);
+});
+
 function tick(nowMs) {
+  if (document.hidden) {
+    lastFrameMs = nowMs;
+    requestAnimationFrame(tick);
+    return;
+  }
+  if (!binderModal.hidden) {
+    lastFrameMs = nowMs;
+    requestAnimationFrame(tick);
+    return;
+  }
   const dt = Math.min(0.05, (nowMs - lastFrameMs) / 1000);
   lastFrameMs = nowMs;
   clockSec += dt;
@@ -2216,7 +3854,7 @@ function tick(nowMs) {
   }
   if (stageState === 'open' && !orbitStartedAt && !prefersReducedMotion && cards.length && cards.every((c) => c.phase === 'ejected')) {
     const mouthY = packPose.y.x + (packFall ? packFall.y : 0) + packHeight * (Math.max(...tearVertices.map((q) => q[1])) / 100 - 0.5);
-    const cardHeightApprox = packWidth * 1.176;
+    const cardHeightApprox = packWidth * CARD_WIDTH_RATIO * 1.4;
     if (cards.every((c) => c.pose.y.x + cardHeightApprox * 0.36 < mouthY)) {
       beginCardOrbit();
     }
@@ -2295,7 +3933,7 @@ function tick(nowMs) {
         p.y.to = -window.innerHeight * 0.04;
         p.z.to = 260;
         p.rz.to = 0;
-        p.s.to = Math.min(1.32, (window.innerWidth * 0.78) / (packWidth * 0.84));
+        p.s.to = Math.min(1.32, (window.innerWidth * 0.78) / (packWidth * CARD_WIDTH_RATIO));
         p.rx.to = (0.5 - c.hy) * 32;
         p.ry.to = (c.hx - 0.5) * 36;
       } else if (zoomedCard || showcaseCard) {
@@ -2375,7 +4013,6 @@ function tick(nowMs) {
   const originY = window.innerHeight * 0.4;
   const deg = Math.PI / 180;
 
-  // 1. 冲击波扩散光环
   if (shockRings.length) {
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     shockRings = shockRings.filter((ring) => {
@@ -2398,7 +4035,6 @@ function tick(nowMs) {
     });
   }
 
-  // 2. 四芒星火花粒子
   if (sparkParticles.length) {
     sparkParticles = sparkParticles.filter((sp) => {
       sp.age += dt;
@@ -2422,7 +4058,6 @@ function tick(nowMs) {
     });
   }
 
-  // 3. 3D 翻滚彩纸屑
   confettiBits = confettiBits.filter((b) => {
     if (b.age === undefined || (b.age += dt) < 0) return true;
     if (b.insidePouch) {
@@ -2468,9 +4103,19 @@ function tick(nowMs) {
     return true;
   });
 
+  syncPackSelectLockUi();
   requestAnimationFrame(tick);
 }
 
+syncDisclaimerOffset();
+const disclaimerObserver =
+  siteDisclaimer && 'ResizeObserver' in window
+    ? new ResizeObserver(syncDisclaimerOffset)
+    : null;
+if (disclaimerObserver) disclaimerObserver.observe(siteDisclaimer);
+window.addEventListener('resize', syncDisclaimerOffset);
+
+renderBinderFilters();
 measureStage();
 enterFreshPack();
 requestAnimationFrame(tick);

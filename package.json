@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "generate-assets": "node scripts/generate-assets.mjs"
+    "generate-assets": "node scripts/generate-assets.mjs",
+    "generate-pool": "node scripts/build-onepiece-pool.mjs"
   },
   "keywords": [
     "interactive-design",

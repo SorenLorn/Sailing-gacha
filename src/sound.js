@@ -16,14 +16,20 @@ export function createSoundController() {
   let ctx = null;
   let api = null;
   let muted = false;
+  let lastResumeAt = 0;
+  const activeSources = new Set();
 
   try {
     muted = localStorage.getItem('smkt-pack-muted') === '1';
   } catch {}
 
+  function resumeAudio() {
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+
   function initAudio() {
     if (api) {
-      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      resumeAudio();
       return;
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -33,6 +39,17 @@ export function createSoundController() {
       ctx = new AudioCtx({ latencyHint: 'interactive' });
       const sr = ctx.sampleRate;
       const now = () => ctx.currentTime;
+
+      const trackSource = (source, ...chain) => {
+        activeSources.add(source);
+        source.onended = () => {
+          try { source.disconnect(); } catch {}
+          for (const node of chain) {
+            try { node.disconnect(); } catch {}
+          }
+          activeSources.delete(source);
+        };
+      };
 
       const master = ctx.createGain();
       const compressor = ctx.createDynamicsCompressor();
@@ -134,6 +151,7 @@ export function createSoundController() {
 
         src.connect(filter).connect(g).connect(panner);
         route(panner, send);
+        trackSource(src, filter, g, panner);
         src.start(at, Math.random() * 1.5);
         src.stop(at + dur + 0.02);
       };
@@ -158,12 +176,14 @@ export function createSoundController() {
           lfo.frequency.value = 23;
           lfoGain.gain.value = baseFreq * vibrato;
           lfo.connect(lfoGain).connect(osc.frequency);
+          trackSource(lfo, lfoGain);
           lfo.start(at);
           lfo.stop(at + dur + 0.02);
         }
 
         osc.connect(g).connect(panner);
         route(panner, send);
+        trackSource(osc, g, panner);
         osc.start(at);
         osc.stop(at + dur + 0.02);
       };
@@ -183,6 +203,7 @@ export function createSoundController() {
           osc.frequency.value = freq * harmonic;
           envelope(og.gain, at, amp, 0.002, life);
           osc.connect(og).connect(g);
+          trackSource(osc, og);
           osc.start(at);
           osc.stop(at + life + 0.02);
         }
@@ -203,11 +224,19 @@ export function createSoundController() {
 
       ripSource.connect(ripBand).connect(ripLowpass).connect(ripGain);
       route(ripGain, 0.12);
+      trackSource(ripSource, ripBand, ripLowpass, ripGain);
       ripSource.start();
 
       let currentRip = 0;
 
       api = {
+        dispose() {
+          for (const source of activeSources) {
+            try { source.stop(); } catch {}
+            try { source.disconnect(); } catch {}
+          }
+          activeSources.clear();
+        },
         setMuted(flag) {
           master.gain.setTargetAtTime(flag ? 0 : 0.78, now(), 0.015);
         },
@@ -325,16 +354,39 @@ export function createSoundController() {
     window.addEventListener(evt, initAudio, { capture: true, passive: true });
   }
 
+  function handlePointerResume() {
+    const t = performance.now();
+    if (t - lastResumeAt < 260) return;
+    lastResumeAt = t;
+    initAudio();
+    resumeAudio();
+  }
+
+  for (const evt of ['pointermove', 'pointerover']) {
+    window.addEventListener(evt, handlePointerResume, { capture: true, passive: true });
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) api?.setRip(0);
+    else resumeAudio();
   });
+
+  window.addEventListener('pageshow', resumeAudio);
 
   return {
     get isMuted() {
       return muted;
     },
+    get contextState() {
+      return ctx?.state || 'uninitialized';
+    },
+    resume() {
+      initAudio();
+      resumeAudio();
+    },
     toggleMute() {
       initAudio();
+      resumeAudio();
       muted = !muted;
       api?.setMuted(muted);
       if (!muted) api?.click();
@@ -345,9 +397,13 @@ export function createSoundController() {
     },
     call(method, ...args) {
       try {
+        if (ctx) resumeAudio();
         window.__smktSfxHook?.(method, args);
         api?.[method]?.(...args);
       } catch {}
+    },
+    dispose() {
+      api?.dispose?.();
     },
   };
 }

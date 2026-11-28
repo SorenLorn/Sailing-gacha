@@ -4,55 +4,98 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Zero-dependency native Web tactile booster-pack tearing, procedural 3D SDF character cards, holographic shaders, and real-time Web Audio SFX.">
-  <meta property="og:title" content="SimpleMkt · 典藏全息拆包互动台">
-  <meta property="og:description" content="纯原生网页全息拆包交互实验：镀铝封口物理撕裂、实时合成声效、3D 角色渲染与 12 卡典藏图鉴。">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230d1511'/><path d='M16 4 19.2 12.8 28 16 19.2 19.2 16 28 12.8 19.2 4 16 12.8 12.8Z' fill='%2332ad62'/></svg>">
-  <title>SimpleMkt · 典藏全息拆包互动台</title>
+  <meta property="og:title" content="OnePiece · 航海拆包互动台">
+  <meta property="og:description" content="纯原生网页全息拆包交互实验：镀铝封口物理撕裂、实时合成声效、3D 卡牌渲染与 567 张 One Piece 典藏图鉴。">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/brand/onepiece-favicon.png">
+  <title>OnePiece · 航海拆包互动台</title>
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
   <h1 class="sr-only">SimpleMkt 典藏全息拆包互动体验台</h1>
 
-  <!-- 顶部居中品牌获批字标 + 右上角灯光/音效工具簇 -->
   <header class="top-bar">
-    <a
-      class="brand-stage-crest"
-      href="https://simplemkt.cn/zh/lab/prism-holo-pack/"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="SimpleMkt Lab · 在线体验"
-    >
+    <div class="bgm-player" id="bgmPlayer">
+      <button class="bgm-toggle" id="bgmToggle" type="button" aria-label="播放抽卡背景音乐" aria-pressed="false" title="乔巴抽卡小曲 · 点击播放">
+        <svg class="bgm-icon-play" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+          <path d="M8 5.2v13.6L19 12z" fill="currentColor"/>
+        </svg>
+        <span class="bgm-bars" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+      </button>
+
+      <span class="bgm-tooltip" id="bgmTooltip" role="tooltip">乔巴抽卡小曲</span>
+
+      <div class="bgm-progress-wrap">
+        <input class="bgm-progress" id="bgmProgress" type="range" min="0" max="1000" step="1" value="0" aria-label="背景音乐播放进度">
+      </div>
+
+      <div class="bgm-volume-wrap" id="bgmVolumeWrap">
+        <button class="bgm-volume-btn" id="bgmVolumeBtn" type="button" aria-label="调节背景音乐音量" aria-expanded="false" aria-controls="bgmVolumePopover" title="音量调节">
+          <svg class="bgm-volume-on" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/>
+            <path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.8a7.5 7.5 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="bgm-volume-off" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/>
+            <path d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <div class="bgm-volume-popover" id="bgmVolumePopover" hidden>
+          <span class="bgm-volume-label">音量</span>
+          <input class="bgm-volume-range" id="bgmVolume" type="range" min="0" max="1" step="0.01" value="0.45" aria-label="背景音乐音量">
+        </div>
+      </div>
+    </div>
+
+    <div class="brand-stage-crest">
       <img
-        class="brand-wordmark brand-wordmark-dark"
-        src="assets/brand/simplemkt-wordmark-reverse.png"
-        width="2048"
-        height="567"
-        alt="SimpleMkt"
+        class="brand-wordmark"
+        src="assets/brand/onepiece-logo-red.png"
+        width="1338"
+        height="424"
+        alt="ONE PIECE"
         decoding="async"
       >
-      <img
-        class="brand-wordmark brand-wordmark-light"
-        src="assets/brand/simplemkt-wordmark.png"
-        width="2048"
-        height="567"
-        alt="SimpleMkt"
-        decoding="async"
-      >
-    </a>
+    </div>
 
     <div class="utility-cluster">
-      <button class="util-btn mode-btn" id="themeModeBtn" type="button" aria-label="切换舞台灯光模式">
+      <button class="util-btn bg-btn" id="bgModeBtn" type="button" aria-label="切换背景图">
         <svg class="icon-mode" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
-          <g class="icon-darkroom" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <path d="M10 2.5v2.2M6 4.2l1.2 1.8M14 4.2l-1.2 1.8"/>
-            <path d="M5.2 15.5h9.6L12.6 8H7.4z" fill="currentColor" fill-opacity="0.18"/>
+          <rect x="2.5" y="4" width="15" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M3.4 12.6 7.2 9l2.7 2.7 2-2 4.7 4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="13.4" cy="7.3" r="1.25" fill="currentColor"/>
+        </svg>
+        <span id="bgModeLabel">背景 1 / 12</span>
+      </button>
+
+      <button class="util-btn bg-auto-btn" id="bgAutoBtn" type="button" aria-label="开启背景自动轮播" aria-pressed="false" title="自动轮播关闭">
+        <svg class="icon-mode" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+          <g class="icon-auto-play" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+            <circle cx="10" cy="10" r="7.2"/>
+            <path d="m8.1 6.7 5.1 3.3-5.1 3.3z" fill="currentColor" stroke="none"/>
           </g>
-          <g class="icon-daylight" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <circle cx="10" cy="10" r="3.4"/>
-            <path d="M10 2.4v2M10 15.6v2M2.4 10h2M15.6 10h2M4.6 4.6l1.4 1.4M14 14l1.4 1.4M15.4 4.6 14 6M6 14l-1.4 1.4"/>
+          <g class="icon-auto-pause" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <circle cx="10" cy="10" r="7.2"/>
+            <path d="M8.2 6.8v6.4M11.8 6.8v6.4"/>
           </g>
         </svg>
-        <span id="themeModeLabel">暗房聚光</span>
+        <span id="bgAutoLabel">自动轮播</span>
+      </button>
+
+      <button class="util-btn snow-btn" id="snowModeBtn" type="button" aria-label="停止像素雪花背景" aria-pressed="true" title="下雪中 · 点击停止">
+        <svg class="icon-mode" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+          <g class="icon-snow-on" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round">
+            <path d="M10 2.5v15M3.5 6.25l13 7.5M3.5 13.75l13-7.5"/>
+            <path d="m8 4.4 2 2 2-2M8 15.6l2-2 2 2M4.5 9l2.8.1-.9 2.7M15.5 11l-2.8-.1.9-2.7M4.5 11l2.8-.1-.9-2.7M15.5 9l-2.8.1.9 2.7"/>
+          </g>
+          <g class="icon-snow-off" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M10 3v14M4 6.5l12 7M4 13.5l12-7"/>
+            <path d="m3 3 14 14"/>
+          </g>
+        </svg>
+        <span id="snowModeLabel">下雪中</span>
       </button>
 
       <button class="util-btn mute-btn" id="muteBtn" type="button" aria-label="静音切换" aria-pressed="false">
@@ -72,33 +115,23 @@
     </div>
   </header>
 
-  <!-- 高罕出货横幅 -->
   <div class="pull-banner" id="pullBanner" aria-live="polite" hidden>
     <span class="banner-kicker" id="bannerKicker">PRISM ARCHIVE</span>
     <strong class="banner-title" id="bannerTitle">欧皇全闪包降临</strong>
   </div>
 
-  <!-- 建筑光学玻璃三维舞台 -->
   <main class="stage" id="stage">
-    <div class="stage-backdrop" aria-hidden="true">
-      <img
-        class="stage-backdrop-img stage-backdrop-dark"
-        src="assets/brand/stage-optical-dark.webp"
-        width="1920"
-        height="1080"
-        alt=""
-        fetchpriority="high"
-        decoding="async"
-      >
-      <img
-        class="stage-backdrop-img stage-backdrop-light"
-        src="assets/brand/stage-optical-light.webp"
-        width="1920"
-        height="1080"
-        alt=""
-        decoding="async"
-      >
+    <div class="stage-backdrop" id="stageBackdrop" aria-hidden="true">
+      <div class="stage-bg-layer" id="stageBgLayerA">
+        <img class="stage-backdrop-img stage-bg-blur" id="stageBgBlurA" alt="" decoding="async">
+        <img class="stage-backdrop-img stage-bg-main" id="stageBgMainA" alt="" decoding="async">
+      </div>
+      <div class="stage-bg-layer" id="stageBgLayerB">
+        <img class="stage-backdrop-img stage-bg-blur" id="stageBgBlurB" alt="" decoding="async">
+        <img class="stage-backdrop-img stage-bg-main" id="stageBgMainB" alt="" decoding="async">
+      </div>
       <i class="stage-vignette"></i>
+      <canvas class="pixel-snow-canvas" id="pixelSnowCanvas" aria-hidden="true"></canvas>
     </div>
     <i class="stage-spotlight" aria-hidden="true"></i>
     <i class="stage-grain" aria-hidden="true"></i>
@@ -106,12 +139,10 @@
     <i class="ground-shadow" id="groundShadow" aria-hidden="true"></i>
 
     <div class="scene" id="scene">
-      <!-- 袋口内侧彩虹光流层 -->
       <div class="jet-anchor" id="jetAnchor" aria-hidden="true">
         <svg class="light-jet" id="lightJet" viewBox="0 0 100 76"></svg>
       </div>
 
-      <!-- 立体镀铝复合膜补充包 -->
       <div class="pack" id="pack">
         <div class="pouch-face front" aria-hidden="true">
           <span class="tear-label" id="tearLabel">◀ TEAR SEAL ⟶</span>
@@ -126,11 +157,9 @@
             <i class="pouch-halo-ring"></i>
           </div>
 
-          <div class="mascot-slot" id="mascotSlot"></div>
-
           <div class="pouch-footer">
             <div class="pouch-foot-row">
-              <span class="pack-foot left" id="footLeft">SERIES 01 // ARCHIVE</span>
+              <span class="pack-foot left" id="footLeft">ONE PIECE // EB SERIES</span>
               <span class="pack-foot right" id="footRight">5 FOIL CARDS</span>
             </div>
             <span class="pack-micro-spec" id="microSpec">METALLIZED EDITION · HOLO GUARANTEED</span>
@@ -141,16 +170,14 @@
           <i class="back-fin"></i>
           <div class="back-print-box">
             <b class="brand-mark back-mark" id="backLogo">PRISM</b>
-            <p class="back-blurb" id="backBlurb">12 Archival Sprites<br>Holo Foil or Higher Guaranteed</p>
-            <span class="back-spec" id="backSpec">AUTHENTIC MYLAR FOIL PACK · LOT 2026-S01</span>
+            <p class="back-blurb" id="backBlurb">567 Archival Cards<br>Holo Foil or Higher Guaranteed</p>
+            <span class="back-spec" id="backSpec">AUTHENTIC MYLAR FOIL PACK · LOT 2026-ONEPIECE</span>
           </div>
           <i class="back-barcode"></i>
         </div>
 
-        <!-- 12 段可弯曲撕条容器 -->
         <div class="tear-flap" id="tearFlap" aria-hidden="true"></div>
 
-        <!-- 扩大热区的交互抓取按钮 -->
         <button
           class="grab-zone"
           id="grabZone"
@@ -160,13 +187,13 @@
       </div>
     </div>
 
-    <!-- 纸屑、撕口火花与翻牌冲击波画布 -->
     <canvas class="confetti-canvas" id="confettiCanvas" aria-hidden="true"></canvas>
   </main>
 
-  <!-- 底部手势轻提示与一体化精密控制台 -->
   <div class="bottom-chrome">
     <p class="gesture-hint" id="gestureHint">按住封口横向拖动撕开 · 可先摇包透视稀有度</p>
+
+    <div class="pack-select-menu" id="packSelectMenu" role="listbox" aria-label="选择卡包" hidden></div>
 
     <footer class="console-dock" id="controlConsole" aria-label="抽卡与图鉴控制台">
       <button class="console-item binder-trigger" id="binderBtn" type="button" aria-haspopup="dialog" aria-controls="binderModal">
@@ -176,22 +203,35 @@
         </svg>
         <span class="console-meta">
           <span class="console-kicker">典藏册</span>
-          <strong class="console-val" id="binderCount">0 / 12</strong>
+          <strong class="console-val" id="binderCount">0 / 567</strong>
         </span>
         <i class="binder-bar" aria-hidden="true"><i id="binderFill"></i></i>
       </button>
 
       <i class="console-sep" aria-hidden="true"></i>
 
-      <div class="console-item pity-meter" id="pityBadge" aria-live="polite">
+      <button class="console-item pack-select-trigger" id="packSelectBtn" type="button" aria-haspopup="listbox" aria-controls="packSelectMenu" aria-expanded="false" title="切换卡包">
+        <i class="pack-swatch" id="packSwatch" aria-hidden="true"></i>
+        <span class="console-meta">
+          <span class="console-kicker">卡包</span>
+          <strong class="console-val" id="packSelectLabel">EB-05 · HEROINES</strong>
+        </span>
+        <svg class="pack-caret" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <i class="console-sep" aria-hidden="true"></i>
+
+      <div class="console-item pity-meter" id="pityBadge" aria-live="polite" title="当前卡包稀有度概率">
         <span class="pity-pips" aria-hidden="true">
-          <i class="pity-pip active"></i>
+          <i class="pity-pip"></i>
           <i class="pity-pip"></i>
           <i class="pity-pip"></i>
         </span>
         <span class="console-meta">
-          <span class="console-kicker">高罕保底</span>
-          <strong class="console-val" id="pityText">3 包内必金</strong>
+          <span class="console-kicker" id="pityKicker">稀有度概率</span>
+          <strong class="console-val" id="pityText">万代概率</strong>
         </span>
       </div>
 
@@ -215,21 +255,43 @@
     </footer>
   </div>
 
-  <!-- 12 卡黑金丝绒典藏册弹窗 -->
+  <aside class="site-disclaimer" id="siteDisclaimer" role="note" aria-label="版权声明">
+    本页面为前端技术学习演示 Demo。所有航海王卡牌、角色及包装图像版权归原版权方所有。非官方、不商用、不售卖、不盈利。
+  </aside>
+
   <div class="binder-modal" id="binderModal" role="dialog" aria-modal="true" aria-labelledby="binderTitle" hidden>
     <div class="binder-backdrop" id="binderBackdrop"></div>
-    <section class="binder-sheet">
+    <section class="binder-sheet liquid-glass">
       <header class="binder-head">
         <div>
           <p class="binder-sub" id="binderStatsText">已拆 0 包 · 累计收录 0 张</p>
-          <h2 class="binder-title" id="binderTitle">PRISM · Series 01 典藏卡册</h2>
+          <h2 class="binder-title" id="binderTitle">ONE PIECE · 全系列典藏卡册（567 张）</h2>
         </div>
         <div class="binder-actions">
           <button class="binder-reset" id="resetBinderBtn" type="button">重置存档</button>
           <button class="binder-close" id="closeBinderBtn" type="button" aria-label="关闭典藏卡册">关闭</button>
         </div>
       </header>
+      <div class="binder-filters">
+        <div class="binder-filter-row" role="group" aria-label="按卡包分类">
+          <span class="binder-filter-label">卡包</span>
+          <div class="binder-filter-chips-wrap">
+            <div class="binder-filter-chips" id="packFilterChips"></div>
+            <div class="binder-filter-scrollbar" id="packFilterScrollbar" hidden aria-hidden="true">
+              <i class="binder-filter-thumb" id="packFilterThumb"></i>
+            </div>
+          </div>
+        </div>
+        <div class="binder-filter-row" role="group" aria-label="按卡牌品阶分类">
+          <span class="binder-filter-label">品阶</span>
+          <div class="binder-filter-chips" id="rarityFilterChips"></div>
+        </div>
+      </div>
       <div class="binder-grid" id="binderGrid"></div>
+
+      <div class="binder-card-float" id="binderCardFloat" hidden aria-label="卡牌放大预览">
+        <div class="binder-card-float-stage" id="binderCardFloatStage"></div>
+      </div>
     </section>
   </div>
 
