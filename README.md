@@ -159,33 +159,37 @@ The following keys are stored in `localStorage`:
 
 ### Image Gallery and Sources
 
-Most ONE PIECE-related images in this document were retrieved by searching and downloading from the Japanese official ONE PIECE CARD GAME website. The official entry links are preserved below. Per-file CDN URLs were not retained in the repository, so each image records the official retrieval page and method rather than inventing a direct file URL.
+Most ONE PIECE-related images in this document are based on materials retrieved from the Japanese official ONE PIECE CARD GAME website. The official entry links are preserved below. Per-file CDN URLs were not retained in the repository, so each image records the official retrieval page and method rather than inventing a direct file URL.
 
-Every image uses the same source format: **Source**, **Retrieval**, and **Rights**.
+Two images are explicitly identified as the project author's secondary creations (derivative works): the brand icon and the universal pack bag. Other images are either official image copies or local demo assets. To keep the boundary clear, every image uses the same four-part source format: **Source**, **Derivation**, **Retrieval**, and **Rights**.
 
 #### Brand logo
 
 ![ONE PIECE red brand logo](assets/brand/onepiece-logo-red.png)
 
-**Caption:** Header logo used at the top center of the page. It provides the main ONE PIECE visual identity against the dark stage.
+**Caption:** Author-created derivative icon used at the top center of the page. The red ONE PIECE wordmark is the visual base, with character cutouts and small sailor-themed props embedded across the letters. Thick red gradients, dark outlines, and scattered blue/gold accents give the mark depth and connect it to the stage.
 
 > **Source:** ONE PIECE CARD GAME Japanese official site — [Homepage](https://www.onepiece-cardgame.com/)
 >
-> **Retrieval:** Found by browsing the official Japanese site and downloading the displayed logo image; stored locally as `assets/brand/onepiece-logo-red.png`. The exact per-file URL was not retained.
+> **Derivation:** Secondary creation by the project author, not an official original icon. The underlying wordmark and character artwork come from official materials; the author's original contribution lies in the character placement, decorative props, color treatment, and final composition.
 >
-> **Rights:** © Eiichiro Oda / Shueisha; related artwork belongs to the respective rights holders. Non-commercial technical demo only.
+> **Retrieval:** Official wordmark and character elements were located by browsing the Japanese site, then recomposed locally and stored as `assets/brand/onepiece-logo-red.png`. The exact per-file URL was not retained.
+>
+> **Rights:** The derivative composition and local edits are created by the project author. Underlying ONE PIECE marks and characters remain the property of their respective rights holders. Non-commercial technical demo only.
 
 #### Universal pack artwork
 
 ![Chopper universal pack artwork](assets/packaging/ALL-01.png)
 
-**Caption:** Main artwork for the default universal pack. It defines the pack texture and theme colors and is the largest first-screen image resource.
+**Caption:** Author-created derivative pack bag for the default universal pack. The Chopper illustration and official card-game marks form the focal center, surrounded by pink and white sakura-like energy, a cyan foil sweep, a gold serrated edge, and the custom Chinese title “乔巴通用包” with locally designed pack code and specification text.
 
 > **Source:** ONE PIECE CARD GAME Japanese official site — [Products](https://www.onepiece-cardgame.com/products/) and [News](https://www.onepiece-cardgame.com/news/)
 >
-> **Retrieval:** Located through the official product/news listings for ONE PIECE booster packaging, then downloaded and stored locally as `assets/packaging/ALL-01.png`. The exact per-file URL was not retained.
+> **Derivation:** Secondary creation by the project author, not an official package. The Chopper artwork, ONE PIECE / ONE PIECE CARD GAME marks, and BANDAI mark come from official or copyrighted materials; the author's original contribution lies in the Chinese title, custom pack code, layout, color grading, visual effects, and composite packaging design.
 >
-> **Rights:** © Eiichiro Oda / Shueisha; related artwork belongs to the respective rights holders. Non-commercial technical demo only.
+> **Retrieval:** Chopper artwork and official packaging references were located through the official product/news listings, then recomposed locally and stored as `assets/packaging/ALL-01.png`. The exact per-file URL was not retained.
+>
+> **Rights:** The derivative composition and local edits are created by the project author. Underlying characters, trademarks, and official packaging elements remain the property of their respective rights holders. Non-commercial technical demo only.
 
 #### Stage background
 
@@ -194,6 +198,8 @@ Every image uses the same source format: **Source**, **Retrieval**, and **Rights
 **Caption:** One of the architectural glass stage backgrounds. The page cross-fades between two buffered layers when switching scenes.
 
 > **Source:** Local demo asset supplied with the project; no external official URL was retained.
+>
+> **Derivation:** Local demo asset only; it is not presented as a derivative work of official ONE PIECE materials.
 >
 > **Retrieval:** Included in `assets/backgrounds/` as a project demo asset and loaded by `src/backgrounds-config.js`.
 >
@@ -207,6 +213,8 @@ Every image uses the same source format: **Source**, **Retrieval**, and **Rights
 
 > **Source:** Local asset supplied with the project; no external official URL was retained.
 >
+> **Derivation:** Local design supplied with the project; it is not presented as a derivative work of official ONE PIECE materials.
+>
 > **Retrieval:** Included in `assets/card-back/` and referenced by the card-back renderer in `src/main.js`.
 >
 > **Rights:** Provided for this demo. Replace with your own assets before commercial deployment.
@@ -218,6 +226,8 @@ Every image uses the same source format: **Source**, **Retrieval**, and **Rights
 **Caption:** An R card image from EB-05, used as a sample of card art, art window layout, and rarity display. The running page adds holographic layers, nameplates, and 3D flip effects on top.
 
 > **Source:** ONE PIECE CARD GAME Japanese official site — [Card List](https://www.onepiece-cardgame.com/cardlist/)
+>
+> **Derivation:** Official card image copied locally for demonstration; it is not a derivative work created by the project author.
 >
 > **Retrieval:** Found through the official card search by set and card number, then downloaded and stored locally as `assets/onepiece/EB-05/R/EB05-043_p1.png`. The exact CDN URL was not retained.
 >
@@ -437,33 +447,37 @@ python3 -m http.server 4180
 
 ### 界面配图与来源
 
-本文档中的 ONE PIECE 相关图片大多来自日本 ONE PIECE CARD GAME 官方网站的检索与抓取。以下保留官方入口链接；项目仓库未保存逐图 CDN 地址，因此不以猜测的直链替代，而是注明检索页面与获取方式。
+本文档中的 ONE PIECE 相关图片大多基于从日本 ONE PIECE CARD GAME 官方网站检索与抓取的素材。以下保留官方入口链接；项目仓库未保存逐图 CDN 地址，因此不以猜测的直链替代，而是注明检索页面与获取方式。
 
-所有图片统一使用 **来源**、**获取方式**、**权利说明** 三段式标注。
+其中，品牌图标与卡包袋明确标注为本人二次创作（二创）内容；其余图片为官方图片副本或本地演示素材。为明确区分二创元素与原有素材，所有图片统一使用 **来源**、**二创属性**、**获取方式**、**权利说明** 四段式标注。
 
 #### 品牌字标
 
 ![ONE PIECE 红色品牌字标](assets/brand/onepiece-logo-red.png)
 
-**配图说明**：页面顶部居中的品牌标识，在深色舞台上提供主要 ONE PIECE 视觉焦点。
+**配图说明**：本人二次创作的品牌图标，用于页面顶部居中展示。以红色 ONE PIECE 字标为视觉基底，在字母间嵌入角色剪影与航海主题小道具；厚重的红色渐变、深色描边和散落的蓝金色点缀共同构成立体层次，并与深色舞台形成呼应。
 
 > **来源**：ONE PIECE CARD GAME 日本官方网站 — [首页](https://www.onepiece-cardgame.com/)
 >
-> **获取方式**：通过浏览日本官方网站检索并下载展示用 Logo，保存为 `assets/brand/onepiece-logo-red.png`。逐文件原始 URL 未随项目保留。
+> **二创属性**：本人基于官方素材完成的二次创作（二创）内容，非官方原始图标。字标与角色原始素材来自官方资料；本人的原创部分体现在角色摆放、装饰道具、色彩处理与最终构图。
 >
-> **权利说明**：©尾田栄一郎／集英社；相关图像归原权利方所有。仅用于非商业技术演示。
+> **获取方式**：通过浏览日本官方网站检索字标与角色元素，随后在本地重新合成，保存为 `assets/brand/onepiece-logo-red.png`。逐文件原始 URL 未随项目保留。
+>
+> **权利说明**：二创构图与本地加工由本人创作；ONE PIECE 字标、角色等底层素材权利归原权利方所有。仅用于非商业技术演示。
 
 #### 通用卡包包装
 
 ![乔巴通用包包装图](assets/packaging/ALL-01.png)
 
-**配图说明**：默认“乔巴通用包”的主视觉包装素材，决定卡包正面纹理、主题配色与首屏最大图片资源。
+**配图说明**：本人二次创作的“乔巴通用包”卡包袋。乔巴角色与官方卡牌标识构成视觉中心，外层叠加粉白色樱花能量、青色镭射扫光、金色锯齿边，以及自定的中文标题“乔巴通用包”和本地设计的包号、规格文案。
 
 > **来源**：ONE PIECE CARD GAME 日本官方网站 — [商品页面](https://www.onepiece-cardgame.com/products/) 与 [资讯页面](https://www.onepiece-cardgame.com/news/)
 >
-> **获取方式**：通过官方网站商品/资讯列表检索 ONE PIECE 卡包包装图后下载，保存为 `assets/packaging/ALL-01.png`。逐文件原始 URL 未随项目保留。
+> **二创属性**：本人基于官方素材完成的二次创作（二创）卡包袋，非官方包装。乔巴插画、ONE PIECE / ONE PIECE CARD GAME 标识与 BANDAI 标识来自官方或版权素材；本人的原创部分体现在中文标题、自定义包号、版式、调色、视觉效果与整体包装合成。
 >
-> **权利说明**：©尾田栄一郎／集英社；相关图像归原权利方所有。仅用于非商业技术演示。
+> **获取方式**：通过官方网站商品/资讯列表检索乔巴插画与包装参考图，随后在本地重新设计合成，保存为 `assets/packaging/ALL-01.png`。逐文件原始 URL 未随项目保留。
+>
+> **权利说明**：二创构图与本地加工由本人创作；底层角色、商标与官方包装元素权利归原权利方所有。仅用于非商业技术演示。
 
 #### 舞台背景
 
@@ -472,6 +486,8 @@ python3 -m http.server 4180
 **配图说明**：建筑光学玻璃舞台背景之一，页面通过双缓冲层在背景之间过渡。
 
 > **来源**：项目随附的本地演示素材，未保留外部官方链接。
+>
+> **二创属性**：本地演示素材，未声明为基于官方 ONE PIECE 素材的二次创作。
 >
 > **获取方式**：作为 `assets/backgrounds/` 中的项目资源提供，由 `src/backgrounds-config.js` 加载。
 >
@@ -485,6 +501,8 @@ python3 -m http.server 4180
 
 > **来源**：项目随附的本地素材，未保留外部官方链接。
 >
+> **二创属性**：本地设计素材，未声明为基于官方 ONE PIECE 素材的二次创作。
+>
 > **获取方式**：作为 `assets/card-back/` 中的项目资源提供，由 `src/main.js` 中的卡背渲染逻辑引用。
 >
 > **权利说明**：仅用于本演示。商业部署前请替换为自有素材。
@@ -496,6 +514,8 @@ python3 -m http.server 4180
 **配图说明**：EB-05 中的 R 卡素材，用于展示卡图、画窗布局与稀有度来源。实际卡牌会叠加全息层、铭牌与 3D 翻牌效果。
 
 > **来源**：ONE PIECE CARD GAME 日本官方网站 — [卡牌列表](https://www.onepiece-cardgame.com/cardlist/)
+>
+> **二创属性**：官方卡牌图片的本地副本，仅用于演示，并非本人二次创作。
 >
 > **获取方式**：通过官方卡牌检索按系列与卡号查找后下载，保存为 `assets/onepiece/EB-05/R/EB05-043_p1.png`。逐文件 CDN 地址未随项目保留。
 >
@@ -715,33 +735,37 @@ python3 -m http.server 4180
 
 ### 介面配圖與來源
 
-本文件中的 ONE PIECE 相關圖片大多來自日本 ONE PIECE CARD GAME 官方網站的检索與抓取。以下保留官方入口連結；專案repository未保存逐圖 CDN 位址，因此不以猜測的直連結替代，而是註明檢索頁面與取得方式。
+本文件中的 ONE PIECE 相關圖片大多基於從日本 ONE PIECE CARD GAME 官方網站檢索與抓取的素材。以下保留官方入口連結；專案 repository 未保存逐圖 CDN 位址，因此不以猜測的直連結替代，而是註明檢索頁面與取得方式。
 
-所有圖片統一使用 **來源**、**取得方式**、**權利說明** 三段式標註。
+其中，品牌圖標與卡包袋明確標註為本人二次創作（二創）內容；其餘圖片為官方圖片副本或本機演示素材。為明確區分二創元素與原有素材，所有圖片統一使用 **來源**、**二創屬性**、**取得方式**、**權利說明** 四段式標註。
 
 #### 品牌字標
 
 ![ONE PIECE 紅色品牌字標](assets/brand/onepiece-logo-red.png)
 
-**配圖說明**：頁面頂部居中的品牌標識，在深色舞台上提供主要 ONE PIECE 視覺焦點。
+**配圖說明**：本人二次創作的品牌圖標，用於頁面頂部居中展示。以紅色 ONE PIECE 字標為視覺基底，在字母間嵌入角色剪影與航海主題小道具；厚重的紅色漸層、深色描邊和散落的藍金色點綴共同構成立體層次，並與深色舞台形成呼應。
 
 > **來源**：ONE PIECE CARD GAME 日本官方網站 — [首頁](https://www.onepiece-cardgame.com/)
 >
-> **取得方式**：透過瀏覽日本官方網站檢索並下載展示用 Logo，儲存為 `assets/brand/onepiece-logo-red.png`。逐檔案原始 URL 未隨專案保留。
+> **二創屬性**：本人基於官方素材完成的二次創作（二創）內容，非官方原始圖標。字標與角色原始素材來自官方資料；本人的原創部分體現在角色擺放、裝飾道具、色彩處理與最終構圖。
 >
-> **權利說明**：©尾田栄一郎／集英社；相關圖像歸原權利方所有。僅用於非商業技術演示。
+> **取得方式**：透過瀏覽日本官方網站檢索字標與角色元素，隨後在本機重新合成，儲存為 `assets/brand/onepiece-logo-red.png`。逐檔案原始 URL 未隨專案保留。
+>
+> **權利說明**：二創構圖與本機加工由本人創作；ONE PIECE 字標、角色等底層素材權利歸原權利方所有。僅用於非商業技術演示。
 
 #### 通用卡包包裝
 
 ![喬巴通用包包裝圖](assets/packaging/ALL-01.png)
 
-**配圖說明**：預設「喬巴通用包」的主視覺包裝素材，決定卡包正面紋理、主題配色與首屏最大圖片資源。
+**配圖說明**：本人二次創作的「喬巴通用包」卡包袋。喬巴角色與官方卡牌標識構成視覺中心，外層疊加粉白色櫻花能量、青色鐳射掃光、金色鋸齒邊，以及自定的中文標題「喬巴通用包」和本機設計的包號、規格文案。
 
 > **來源**：ONE PIECE CARD GAME 日本官方網站 — [商品頁面](https://www.onepiece-cardgame.com/products/) 與 [資訊頁面](https://www.onepiece-cardgame.com/news/)
 >
-> **取得方式**：透過官方商品／資訊列表檢索 ONE PIECE 卡包包裝圖後下載，儲存為 `assets/packaging/ALL-01.png`。逐檔案原始 URL 未隨專案保留。
+> **二創屬性**：本人基於官方素材完成的二次創作（二創）卡包袋，非官方包裝。喬巴插畫、ONE PIECE / ONE PIECE CARD GAME 標識與 BANDAI 標識來自官方或版權素材；本人的原創部分體現在中文標題、自訂包號、版式、調色、視覺效果與整體包裝合成。
 >
-> **權利說明**：©尾田栄一郎／集英社；相關圖像歸原權利方所有。僅用於非商業技術演示。
+> **取得方式**：透過官方商品／資訊列表檢索喬巴插畫與包裝參考圖，隨後在本機重新設計合成，儲存為 `assets/packaging/ALL-01.png`。逐檔案原始 URL 未隨專案保留。
+>
+> **權利說明**：二創構圖與本機加工由本人創作；底層角色、商標與官方包裝元素權利歸原權利方所有。僅用於非商業技術演示。
 
 #### 舞台背景
 
@@ -750,6 +774,8 @@ python3 -m http.server 4180
 **配圖說明**：建築光學玻璃舞台背景之一，頁面透過雙緩衝層在背景之間過渡。
 
 > **來源**：專案隨附的本機演示素材，未保留外部官方連結。
+>
+> **二創屬性**：本機演示素材，未聲明為基於官方 ONE PIECE 素材的二次創作。
 >
 > **取得方式**：作為 `assets/backgrounds/` 中的專案資源提供，由 `src/backgrounds-config.js` 載入。
 >
@@ -763,6 +789,8 @@ python3 -m http.server 4180
 
 > **來源**：專案隨附的本機素材，未保留外部官方連結。
 >
+> **二創屬性**：本機設計素材，未聲明為基於官方 ONE PIECE 素材的二次創作。
+>
 > **取得方式**：作為 `assets/card-back/` 中的專案資源提供，由 `src/main.js` 中的卡背渲染邏輯引用。
 >
 > **權利說明**：僅用於本演示。商業部署前請替換為自有素材。
@@ -774,6 +802,8 @@ python3 -m http.server 4180
 **配圖說明**：EB-05 中的 R 卡素材，用於展示卡圖、畫窗佈局與稀有度來源。實際卡牌會疊加全像層、銘牌與 3D 翻牌效果。
 
 > **來源**：ONE PIECE CARD GAME 日本官方網站 — [卡牌列表](https://www.onepiece-cardgame.com/cardlist/)
+>
+> **二創屬性**：官方卡牌圖片的本機副本，僅用於演示，並非本人二次創作。
 >
 > **取得方式**：透過官方卡牌檢索按系列與卡號查找後下載，儲存為 `assets/onepiece/EB-05/R/EB05-043_p1.png`。逐檔案 CDN 位址未隨專案保留。
 >
