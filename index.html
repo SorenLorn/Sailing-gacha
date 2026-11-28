@@ -11,6 +11,13 @@
   <link rel="preload" as="image" href="assets/packaging/ALL-01-mobile.jpg" media="(max-width: 720px), (pointer: coarse)">
   <link rel="preload" as="image" href="assets/packaging/ALL-01-desktop.jpg" media="(min-width: 721px) and (pointer: fine)">
   <link rel="stylesheet" href="src/styles.css">
+  <link rel="modulepreload" href="src/cards-config.js">
+  <link rel="modulepreload" href="src/sound.js">
+  <link rel="modulepreload" href="src/backgrounds-config.js">
+  <link rel="modulepreload" href="src/pixel-snow.js">
+  <link rel="modulepreload" href="src/motion-shake.js">
+  <link rel="modulepreload" href="src/onepiece-cards.js">
+  <link rel="modulepreload" href="src/onepiece-packs.js">
 </head>
 <body>
   <h1 class="sr-only">SimpleMkt 典藏全息拆包互动体验台</h1>
@@ -244,6 +251,7 @@
 
       <div class="console-actions" id="actionDock">
         <button class="dock-btn secondary" id="shakeBtn" type="button">摇包验包</button>
+        <button class="dock-btn secondary motion-btn" id="motionShakeBtn" type="button" aria-pressed="false" hidden>体感摇包</button>
         <button class="dock-btn primary" id="flipAllBtn" type="button" hidden>一键翻开</button>
         <button class="dock-btn primary" id="againBtn" type="button" hidden>再来一包</button>
       </div>

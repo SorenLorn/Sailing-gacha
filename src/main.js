@@ -18,6 +18,7 @@ import {
   STAGE_BACKGROUNDS,
 } from './backgrounds-config.js';
 import { createPixelSnow } from './pixel-snow.js';
+import { createMotionShake } from './motion-shake.js';
 
 const $ = (sel) => document.querySelector(sel);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -72,6 +73,7 @@ const tearFlap = $('#tearFlap');
 const grabZone = $('#grabZone');
 const groundShadow = $('#groundShadow');
 const shakeBtn = $('#shakeBtn');
+const motionShakeBtn = $('#motionShakeBtn');
 const flipAllBtn = $('#flipAllBtn');
 const againBtn = $('#againBtn');
 const muteBtn = $('#muteBtn');
@@ -449,6 +451,36 @@ const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
 let isCoarsePointer = coarsePointerQuery.matches;
 watchMediaQuery(coarsePointerQuery, (e) => {
   isCoarsePointer = e.matches;
+});
+
+let motionTilt = { active: false, x: 0, y: 0 };
+const motionShake = createMotionShake({
+  onShake: () => {
+    if (stageState === 'idle' || stageState === 'enter') shakePackPeek();
+  },
+  onTilt: (value) => {
+    motionTilt = value;
+  },
+  onStatus: ({ enabled, status }) => {
+    motionShakeBtn.setAttribute('aria-pressed', String(enabled));
+    motionShakeBtn.textContent = enabled ? '关闭体感' : '体感摇包';
+    if (status === 'permission-denied') {
+      gestureHint.textContent = '体感权限未开启，可继续使用按钮摇包';
+      gestureHint.classList.remove('hidden');
+    } else if (status === 'enabled') {
+      gestureHint.textContent = '体感已开启 · 摇一摇手机验包';
+      gestureHint.classList.remove('hidden');
+    }
+  },
+});
+
+if (motionShake.supported && isCoarsePointer) {
+  motionShakeBtn.hidden = false;
+}
+
+motionShakeBtn.addEventListener('click', async () => {
+  sound.call('click');
+  await motionShake.toggle();
 });
 
 const PIXEL_SNOW_STORAGE_KEY = 'smkt-pack-pixel-snow';
@@ -1858,7 +1890,7 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
       edges +
       aura +
       back +
-      `<div class="card-face">${newHtml}${stampHtml}<img class="card-full-art" src="${fullArt}" alt="${name}">` +
+      `<div class="card-face">${newHtml}${stampHtml}<img class="card-full-art" src="${fullArt}" alt="${name}" decoding="async">` +
       `<i class="foil-holo"></i><i class="foil-glare"></i><i class="foil-clearcoat"></i></div>`
     );
   }
@@ -2092,6 +2124,19 @@ function spawnPackCards() {
   });
 
   for (const c of cards.slice().reverse()) scene.append(c.el);
+
+  const warmCardImages = () => {
+    for (const card of cards) {
+      card.el.querySelectorAll('img').forEach((img) => {
+        img.decode?.().catch(() => {});
+      });
+    }
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(warmCardImages, { timeout: 1500 });
+  } else {
+    setTimeout(warmCardImages, 180);
+  }
 
   if (prefersReducedMotion) {
     for (const c of cards) {
@@ -3681,6 +3726,12 @@ function tick(nowMs) {
     packPose.rx.to = -ny * 16 * tiltFactor - squeezeSpring.x * 6;
     packPose.rz.to = Math.sin(clockSec * 0.9) * 1.6 * motionScale - (isBeingTorn && tearState.p.x > 0 ? tearState.dir * tearState.p.x * 3 : 0);
 
+    if (motionTilt.active && !prefersReducedMotion) {
+      packPose.ry.to += motionTilt.x * 8;
+      packPose.rx.to += motionTilt.y * 6;
+      packPose.rz.to += motionTilt.x * 4;
+    }
+
     if (stageState === 'idle' && !dragSession && tearState.p.to < 1 && motionScale && clockSec > nextIdleNudgeSec) {
       packPose.rz.v += (Math.random() < 0.5 ? -1 : 1) * 68;
       if (tearState.p.to > 0) tearState.zAngle.v += 115;
@@ -4123,3 +4174,9 @@ renderBinderFilters();
 measureStage();
 enterFreshPack();
 requestAnimationFrame(tick);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}

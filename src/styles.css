@@ -4131,3 +4131,8 @@ html[data-studio-light="day"] .pity-meter.pity-ready .console-val {
     animation: none;
   }
 }
+
+.binder-slot {
+  content-visibility: auto;
+  contain-intrinsic-size: 160px 224px;
+}
